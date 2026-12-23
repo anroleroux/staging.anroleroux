@@ -65,9 +65,11 @@
 }
 
 /* ── GENERAL (shared base; almanac + cosmos inherit from here) ── */
+/* Never scale above 1: on phones the dial fills the page width, so growing past
+   its own box would widen the page and flash the scrollbars. */
 @keyframes ringsBreath {
-  0%, 100% { transform: scale(1); }
-  50%       { transform: scale(1.008); }
+  0%, 100% { transform: scale(0.992); }
+  50%       { transform: scale(1); }
 }
 
 html { font-size: 21px; }
@@ -498,7 +500,7 @@ a.alm-brand, a.cos-brand { text-decoration: none;}
 
 .cos-tl-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: var(--ms1); align-items: stretch;
 }
 .cos-card {

@@ -229,7 +229,7 @@ function tick() {
   document.getElementById('cos-date').textContent = moS + ' ' + d + ' ' + yr;
   document.getElementById('cos-year').textContent = yr;
 
-  runUpdates();
+  runUpdates(now);
 
   // Sun panel
   let dark   = modeOverride === 'day' ? false : modeOverride === 'night' ? true : nightMix > 0.5;

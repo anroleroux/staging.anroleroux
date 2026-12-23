@@ -775,19 +775,21 @@ document.getElementById('cos-mill').textContent = 'year ' + smT.toFixed(1) + ' /
 document.getElementById('cos-cent').textContent = 'year ' + Math.floor(yr % 100)  + ' / 100';
 document.getElementById('cos-dec').textContent  = 'year ' + Math.floor(yr % 10)   + ' / 10';
 document.getElementById('cos-yr').textContent   = 'day '  + doy;
-document.getElementById('cos-day').textContent  = hh + ':' + mm;
-document.getElementById('cos-hb').textContent   = ss + '″';
 
 // ── State ─────────────────────────────────────────────────────
 var updateAlmRings = makeRings('alm-rings', 'almanac', 520);
 var updateCosRings = makeRings('cos-rings',  'cosmos',  640);
 
-runUpdates = function(){
+// Called by tick() in root.js every second with the current (or scrubbed) time.
+runUpdates = function(now){
   // Update rings
   updateAlmRings(now);
   updateCosRings(now);
+  document.getElementById('cos-day').textContent = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+  document.getElementById('cos-hb').textContent  = pad2(now.getSeconds()) + '″';
   // updateCosSmihula(now);
 }
+runUpdates(now);  // first draw — don't wait a second for the next tick
 
 var cosSmihulPath = document.getElementById('cos-smihula-path');
 
