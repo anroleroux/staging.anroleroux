@@ -25,6 +25,7 @@ define build_common
 	$(call compose,ui/home.html,make/web.map,ui/dist/index.html)
 	@cp ui/unlog.html ui/dist/unlog.html
 	@cp ui/contact.html ui/dist/contact.html
+	@cp ui/orrery.html ui/orrery.js ui/dist/
 	@cp ui/articles/* ui/dist/
 	@cp ui/og.png ui/dist/og.png
 	@cp ui/favicon.ico ui/favicon.svg ui/apple-touch-icon.png ui/dist/
