@@ -224,7 +224,11 @@
 // Each planet rides a horizontal sine wave: amplitude = its ring radius, shifted
 // so the wave passes through the planet. x is time, on one scale for all waves.
 var START_UNITS_PER_YEAR = 10;   // opening scale, in dial units (outer ring radius = 240)
-var MIN_WAVE_PX = 6;       // shorter waves cannot be drawn; show the band they fill
+
+// A wave fades out as zooming out shortens it, from FADE_FROM_PX down to nothing at
+// FADE_TO_PX. A clicked planet's wave always shows, as a solid line; below MIN_WAVE_PX
+// it is too dense to draw, so the edges of the band it fills are shown instead.
+var FADE_FROM_PX = 48, FADE_TO_PX = 16, MIN_WAVE_PX = 6;
 var YEAR_MS = 365.25 * 86400000;
 
 // The view: how much time fits across the page, and how far from now it sits
@@ -234,14 +238,14 @@ var MIN_SPAN = 60000, MAX_SPAN = 500 * YEAR_MS;
 // Cycle length in years, in RADII order. Smihula (null) has a changing one.
 var PERIODS = [null, 100, 10, 1, MOON_SYN_MS / YEAR_MS, 1 / 365.25, 1 / (365.25 * 1440)];
 
-function makeWaves(svgId, ringsId, colour) {
+function makeWaves(svgId, ringsId, colour, updateRings) {
+  updateRings.onselect = function() { redraw(); };
   var svg = document.getElementById(svgId);
   var dial = document.querySelector('#' + ringsId + ' svg');
   var paths = RADII.map(function() {
     var p = document.createElementNS(SVG_NS, 'path');
     p.setAttribute('stroke', colour); p.setAttribute('stroke-linecap', 'round');
-    p.setAttribute('stroke-width', '1.2'); p.setAttribute('stroke-dasharray', '0 5');
-    p.setAttribute('fill', 'none'); p.setAttribute('opacity', '0.6');
+    p.setAttribute('stroke-width', '1.2'); p.setAttribute('fill', 'none');
     svg.appendChild(p);
     return p;
   });
@@ -262,7 +266,8 @@ function makeWaves(svgId, ringsId, colour) {
 
     // Redraw only once the waves have moved visibly
     var moment = Math.floor(now / Math.min(3600000, 0.05 / unitsPerYear * YEAR_MS));
-    var key = [s.width, s.height, d.left - s.left, d.top - s.top, d.width, d.height, spanMs, moment].join();
+    var selected = updateRings.selected();
+    var key = [selected, s.width, s.height, d.left - s.left, d.top - s.top, d.width, d.height, spanMs, moment].join();
     if (key === drawn) return;
     drawn = key;
 
@@ -276,6 +281,13 @@ function makeWaves(svgId, ringsId, colour) {
     paths.forEach(function(path, i) {
       var r = RADII[i], frac = data[i].frac, period = PERIODS[i];
       var wave = (period || SMIHULA_T_CURR) * unitsPerYear;
+
+      var solid = i === selected;
+      var fade = solid ? 1 : clamp((wave * k - FADE_TO_PX) / (FADE_FROM_PX - FADE_TO_PX), 0, 1);
+      path.setAttribute('visibility', fade ? 'visible' : 'hidden');
+      if (!fade) return;
+      path.setAttribute('opacity', solid ? 0.9 : (0.6 * fade).toFixed(3));
+      path.setAttribute('stroke-dasharray', solid ? 'none' : '0 5');
 
       if (wave * k < MIN_WAVE_PX) {
         path.setAttribute('d', 'M ' + x0 + ' ' + -r + ' H ' + x1 + ' M ' + x1 + ' ' + r + ' H ' + x0);
@@ -386,9 +398,10 @@ function makeTimeBar(id) {
 
 // ── Drawing ───────────────────────────────────────────────────
 // Waves come before bars: the first wave drawn sets the opening span.
+var almRings = makeRings('alm-rings', 'almanac', 640), cosRings = makeRings('cos-rings', 'cosmos', 640);
 var updates = [
-  makeRings('alm-rings', 'almanac', 640), makeWaves('alm-waves', 'alm-rings', '#1c1610'),
-  makeRings('cos-rings', 'cosmos',  640), makeWaves('cos-waves', 'cos-rings', '#c8a35d'),
+  almRings, makeWaves('alm-waves', 'alm-rings', '#1c1610', almRings),
+  cosRings, makeWaves('cos-waves', 'cos-rings', '#c8a35d', cosRings),
   makeTimeBar('alm-time-bar'), makeTimeBar('cos-time-bar'),
 ];
 function draw() {

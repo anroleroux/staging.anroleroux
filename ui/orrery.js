@@ -78,10 +78,12 @@ function getRingData(now) {
       value: 'year ' + Math.floor(yr % 100) + ' / 100', note: Math.floor(yr % 100) + '% of the century' },
     { frac: ((yr % 10)   + 10)   % 10   / 10, name: 'Decade',
       value: 'year ' + Math.floor(yr % 10) + ' / 10', note: 'the ' + Math.floor(yr / 10) * 10 + 's' },
-    { frac: yearFrac, name: 'Year',
+    { frac: yearFrac, name: 'Solar',
       value: 'day ' + dayOfYear + ' / ' + daysInYear, note: Math.floor(yearFrac * 100) + '% of ' + now.getFullYear() },
-    { frac: moonFrac, name: 'Month',
-      value: 'day ' + (moonFrac * MOON_SYN_MS / 86400000).toFixed(1) + ' / 29.5', note: moonPhaseName(moonFrac) + ' moon' },
+    // Half a cycle ahead, so the planet and its wave peak at full moon
+    { frac: (moonFrac + 0.5) % 1, name: 'Lunar',
+      value: moonPhaseName(moonFrac) + (/^(New|Full)$/.test(moonPhaseName(moonFrac)) ? ' moon' : ''),
+      note: Math.round((1 - Math.cos(2 * Math.PI * moonFrac)) * 50) + '% lit, day ' + (moonFrac * MOON_SYN_MS / 86400000).toFixed(1) },
     { frac: dayFrac, name: 'Day',
       value: pad2(now.getHours()) + ':' + pad2(now.getMinutes()), note: Math.floor(dayFrac * 100) + '% of the day' },
     { frac: sec / 60, name: 'Heartbeat',
@@ -201,7 +203,7 @@ function makeRings(containerId, palette, size) {
     leader.setAttribute('x2', ((ex - W / 2) / k).toFixed(2)); leader.setAttribute('y2', ((ey - H / 2) / k).toFixed(2));
   }
 
-  function select(i) { selected = i === selected ? -1 : i; drawHud(); }
+  function select(i) { selected = i === selected ? -1 : i; drawHud(); if (update.onselect) update.onselect(); }
 
   // Click a planet to open it; click it again, or empty space, to close
   svg.addEventListener('click', function(e) {
@@ -218,7 +220,7 @@ function makeRings(containerId, palette, size) {
   });
   window.addEventListener('resize', function() { if (selected >= 0) drawHud(); });
 
-  return function update(now) {
+  function update(now) {
     data = getRingData(now);
     rings.forEach(function(ring, i) {
       var frac = data[i].frac;
@@ -237,5 +239,9 @@ function makeRings(containerId, palette, size) {
       }
     });
     drawHud();
-  };
+  }
+  // Lets a page react to the clicked planet (index into RADII, -1 for none)
+  update.selected = function() { return selected; };
+  update.onselect = null;
+  return update;
 }

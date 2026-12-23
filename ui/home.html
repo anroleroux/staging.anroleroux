@@ -426,12 +426,12 @@
         <div class="cos-rings-side right">
           <div class="cos-side-h">inner rings</div>
           <div class="cos-side-line">
-            <span class="cos-side-line-name">year</span>
+            <span class="cos-side-line-name">solar</span>
             <span class="cos-side-line-val" id="cos-yr">day —</span>
           </div>
           <div class="cos-side-line">
-            <span class="cos-side-line-name">month</span>
-            <span class="cos-side-line-val">lunar cycle</span>
+            <span class="cos-side-line-name">lunar</span>
+            <span class="cos-side-line-val" id="cos-moon">—</span>
           </div>
           <div class="cos-side-line">
             <span class="cos-side-line-name">day</span>
@@ -661,6 +661,7 @@ runUpdates = function(now){
   // Update rings
   updateAlmRings(now);
   updateCosRings(now);
+  document.getElementById('cos-moon').textContent = getRingData(now)[4].value;
   document.getElementById('cos-day').textContent = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
   document.getElementById('cos-hb').textContent  = pad2(now.getSeconds()) + '″';
   // updateCosSmihula(now);
