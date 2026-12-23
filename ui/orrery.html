@@ -54,6 +54,35 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center;
   }
   .orrery-stage h1 { margin: 0; padding: 0; font-weight: 400; }
+  /* Fit the dial and time bar on one screen */
+  .orrery-stage #alm-rings svg, .orrery-stage #cos-rings svg { height: clamp(300px, calc(100svh - 4 * var(--ms6)), 640px); }
+
+  /* ── Time bar: drag an end to zoom, slide the middle to travel ── */
+  .time-bar { position: relative; width: 100%; max-width: 960px; box-sizing: border-box; padding: 0 var(--ms1); margin-top: var(--ms0); font-family: var(--mono); font-size: var(--ts11); }
+  .time-track { position: relative; height: var(--ms3); border: 1px solid; border-radius: var(--ms-5); }
+  .time-window { position: absolute; top: 0; bottom: 0; left: 50%; display: flex; justify-content: space-between; border-radius: var(--ms-5); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  .time-window.dragging { cursor: grabbing; }
+  .time-window:not(.dragging) { transition: transform 0.25s ease-out; }
+  .time-end { width: var(--ms2); border-radius: var(--ms-5); cursor: ew-resize; display: flex; align-items: center; justify-content: center; }
+  .time-end::before { content: ''; width: 1px; height: 40%; background: currentColor; }
+  .time-window:focus-visible, .time-end:focus-visible { outline: 1px solid currentColor; outline-offset: var(--ms-7); }
+  .time-labels { display: flex; justify-content: space-between; gap: var(--ms-2); margin-top: var(--ms-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .time-labels span { flex: 1 1 0; }
+  .time-labels .time-mid { flex: 0 0 auto; text-align: center; }
+  .time-labels .time-to { text-align: right; }
+  .time-help { display: flex; justify-content: center; align-items: center; gap: var(--ms-1); margin-top: var(--ms-3); }
+  .time-help .sp-scrub-btn { position: absolute; right: var(--ms1); color: inherit; border: 1px solid; }
+  .almanac .time-bar { color: var(--ink-muted); }
+  .almanac .time-track { background: var(--paper); border-color: var(--rule); }
+  .almanac .time-window { background: var(--rule); }
+  .almanac .time-end { background: var(--ink); color: var(--paper); }
+  .almanac .time-mid { color: var(--accent); }
+  .cosmos .time-bar { color: var(--bone-muted); }
+  .cosmos .time-track { background: var(--ink); border-color: var(--bone-fainter); }
+  .cosmos .time-window { background: var(--gold-faint); }
+  .cosmos .time-end { background: var(--gold); color: var(--ink); }
+  .cosmos .time-mid { color: var(--gold); }
+
   .orrery-waves { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   </style>
 
@@ -116,6 +145,16 @@
       <h1 class="alm-section-num">Time Orrery</h1>
       <div id="alm-rings"></div>
       <p class="dial-hint">tap a planet</p>
+      <div class="time-bar" id="alm-time-bar">
+        <div class="time-track">
+          <div class="time-window" role="slider" tabindex="0" aria-label="Travel through time">
+            <div class="time-end" role="slider" tabindex="0" aria-label="Zoom, start of range"></div>
+            <div class="time-end" role="slider" tabindex="0" aria-label="Zoom, end of range"></div>
+          </div>
+        </div>
+        <div class="time-labels"><span class="time-from"></span><span class="time-mid"></span><span class="time-to"></span></div>
+        <div class="time-help"><span>drag ends to zoom · slide to travel</span><button class="sp-scrub-btn time-now">now</button></div>
+      </div>
     </main>
 
     <footer class="alm-foot">
@@ -152,6 +191,16 @@
       <h1 class="cos-section-eyebrow">Time Orrery</h1>
       <div id="cos-rings"></div>
       <p class="dial-hint">tap a planet</p>
+      <div class="time-bar" id="cos-time-bar">
+        <div class="time-track">
+          <div class="time-window" role="slider" tabindex="0" aria-label="Travel through time">
+            <div class="time-end" role="slider" tabindex="0" aria-label="Zoom, start of range"></div>
+            <div class="time-end" role="slider" tabindex="0" aria-label="Zoom, end of range"></div>
+          </div>
+        </div>
+        <div class="time-labels"><span class="time-from"></span><span class="time-mid"></span><span class="time-to"></span></div>
+        <div class="time-help"><span>drag ends to zoom · slide to travel</span><button class="sp-scrub-btn time-now">now</button></div>
+      </div>
     </main>
 
     <footer class="cos-foot">
@@ -174,9 +223,13 @@
 // ── Waves ─────────────────────────────────────────────────────
 // Each planet rides a horizontal sine wave: amplitude = its ring radius, shifted
 // so the wave passes through the planet. x is time, on one scale for all waves.
-var UNITS_PER_YEAR = 10;   // dial units (outer ring radius = 240)
-var MIN_WAVE_PX = 4;       // shorter waves cannot be drawn; show the band they fill
+var START_UNITS_PER_YEAR = 10;   // opening scale, in dial units (outer ring radius = 240)
+var MIN_WAVE_PX = 6;       // shorter waves cannot be drawn; show the band they fill
 var YEAR_MS = 365.25 * 86400000;
+
+// The view: how much time fits across the page, and how far from now it sits
+var spanMs = null, offsetMs = 0;
+var MIN_SPAN = 60000, MAX_SPAN = 500 * YEAR_MS;
 
 // Cycle length in years, in RADII order. Smihula (null) has a changing one.
 var PERIODS = [null, 100, 10, 1, MOON_SYN_MS / YEAR_MS, 1 / 365.25, 1 / (365.25 * 1440)];
@@ -192,21 +245,27 @@ function makeWaves(svgId, ringsId, colour) {
     svg.appendChild(p);
     return p;
   });
+  var layer = svg.closest('.almanac, .cosmos');
   var drawn = '';
 
   return function update(now) {
     // Match the dial's centre and scale. The dial's breathing moves its planets
     // by under 1%, so it is switched off here to keep them exactly on the waves.
     dial.style.animation = 'none';
+    if (layer.style.opacity === '0') return;   // the other theme is showing
     var s = svg.getBoundingClientRect(), d = dial.getBoundingClientRect();
     if (!s.width || !d.width) return;
 
-    // At this scale an hour is about a thousandth of a unit: skip needless redraws
-    var key = [s.width, s.height, d.left - s.left, d.top - s.top, d.width, d.height, Math.floor(now / 3600000)].join();
+    var k  = Math.min(d.width, d.height) / 540;
+    if (spanMs === null) spanMs = s.width / k / START_UNITS_PER_YEAR * YEAR_MS;
+    var unitsPerYear = s.width / k / (spanMs / YEAR_MS);
+
+    // Redraw only once the waves have moved visibly
+    var moment = Math.floor(now / Math.min(3600000, 0.05 / unitsPerYear * YEAR_MS));
+    var key = [s.width, s.height, d.left - s.left, d.top - s.top, d.width, d.height, spanMs, moment].join();
     if (key === drawn) return;
     drawn = key;
 
-    var k  = Math.min(d.width, d.height) / 540;
     var x0 = -(d.left - s.left + d.width / 2) / k, y0 = -(d.top - s.top + d.height / 2) / k;
     var x1 = x0 + s.width / k;
     svg.setAttribute('viewBox', [x0, y0, s.width / k, s.height / k].join(' '));
@@ -216,7 +275,7 @@ function makeWaves(svgId, ringsId, colour) {
 
     paths.forEach(function(path, i) {
       var r = RADII[i], frac = data[i].frac, period = PERIODS[i];
-      var wave = (period || SMIHULA_T_CURR) * UNITS_PER_YEAR;
+      var wave = (period || SMIHULA_T_CURR) * unitsPerYear;
 
       if (wave * k < MIN_WAVE_PX) {
         path.setAttribute('d', 'M ' + x0 + ' ' + -r + ' H ' + x1 + ' M ' + x1 + ' ' + r + ' H ' + x0);
@@ -224,9 +283,9 @@ function makeWaves(svgId, ringsId, colour) {
       }
 
       var px = r * Math.sin(2 * Math.PI * frac);
-      var step = Math.min(4, wave / 24), d = '';
+      var step = Math.min(4, wave / 48), d = '';
       for (var x = x0; x <= x1 + step; x += step) {
-        var years = (x - px) / UNITS_PER_YEAR;
+        var years = (x - px) / unitsPerYear;
         var cycles = period ? years / period : smihulaGlobalPhase(tNow + years) - smihulaGlobalPhase(tNow);
         d += (d ? ' L ' : 'M ') + x.toFixed(2) + ' ' + (-r * Math.cos(2 * Math.PI * (frac + cycles))).toFixed(2);
       }
@@ -235,14 +294,110 @@ function makeWaves(svgId, ringsId, colour) {
   };
 }
 
+// ── Time bar ──────────────────────────────────────────────────
+// The window's width is the visible span on a log scale, so one drag covers a
+// minute to centuries. Its middle is the moment the dial shows.
+var MIN_WINDOW = 0.24, MAX_WINDOW = 0.86;   // window width as a share of the track
+var LOG_RANGE = Math.log(MAX_SPAN / MIN_SPAN);
+var FIRST = new Date(1000, 0, 1), LAST = new Date(3000, 0, 1);
+var clock = now, queued = false;
+
+function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+function shownTime() { return new Date(+clock + offsetMs); }
+function setSpan(ms) { spanMs = clamp(ms, MIN_SPAN, MAX_SPAN); redraw(); }
+function setOffset(ms) { offsetMs = clamp(ms, FIRST - clock, LAST - clock); redraw(); }
+function redraw() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(function() { queued = false; draw(); });
+}
+
+// Label a moment as finely as the visible span warrants
+function timeLabel(t, full) {
+  var year = t.getFullYear(), month = t.toLocaleString('en', { month: 'short' }), day = t.getDate() + ' ' + month;
+  var hm = pad2(t.getHours()) + ':' + pad2(t.getMinutes()), days = spanMs / 86400000;
+  if (days > 3650) return String(year);
+  if (days > 90)   return month + ' ' + year;
+  if (days > 4)    return day + ' ' + year;
+  if (days > 0.02) return day + (full ? ' ' + year : '') + ' ' + hm;
+  return (full ? day + ' ' + year + ' ' : '') + hm + ':' + pad2(t.getSeconds());
+}
+
+function makeTimeBar(id) {
+  var bar = document.getElementById(id);
+  var track = bar.querySelector('.time-track'), win = bar.querySelector('.time-window');
+  var ends = bar.querySelectorAll('.time-end'), nowBtn = bar.querySelector('.time-now');
+  var from = bar.querySelector('.time-from'), mid = bar.querySelector('.time-mid'), to = bar.querySelector('.time-to');
+  var drag = null, slide = 0;
+
+  win.addEventListener('pointerdown', function(e) {
+    if (e.button) return;
+    var end = [].indexOf.call(ends, e.target);   // 0 start, 1 end, -1 middle
+    drag = { end: end, x: e.clientX, span: spanMs, offset: offsetMs, width: win.offsetWidth, track: track.clientWidth };
+    win.setPointerCapture(e.pointerId);
+    win.classList.add('dragging');
+  });
+  win.addEventListener('pointermove', function(e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x;
+    if (drag.end < 0) {
+      slide = dx;
+      setOffset(drag.offset + dx / drag.width * drag.span);
+    } else {
+      // Both ends move together, so the moment in the middle stays put
+      var share = (drag.end ? 2 : -2) * dx / drag.track;
+      setSpan(drag.span * Math.exp(share / (MAX_WINDOW - MIN_WINDOW) * LOG_RANGE));
+    }
+  });
+  function release() { drag = null; slide = 0; win.classList.remove('dragging'); redraw(); }
+  win.addEventListener('pointerup', release);
+  win.addEventListener('pointercancel', release);
+
+  // Keyboard: arrows travel on the middle; on an end, outward widens the span
+  bar.addEventListener('keydown', function(e) {
+    var dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!dir) return;
+    var end = [].indexOf.call(ends, e.target);
+    if (e.target === win) setOffset(offsetMs + dir * spanMs / 20);
+    else if (end >= 0) setSpan(spanMs * Math.pow(1.25, end ? dir : -dir));
+    else return;
+    e.preventDefault();
+  });
+  nowBtn.addEventListener('click', function() { setOffset(0); });
+
+  return function update(t) {
+    var log = Math.log(spanMs / MIN_SPAN) / LOG_RANGE;
+    var share = MIN_WINDOW + (MAX_WINDOW - MIN_WINDOW) * log;
+    var room = track.clientWidth * (1 - share) / 2;
+    win.style.width = (share * 100).toFixed(3) + '%';
+    win.style.transform = 'translateX(calc(-50% + ' + clamp(slide, -room, room).toFixed(1) + 'px))';
+    from.textContent = timeLabel(new Date(+t - spanMs / 2));
+    mid.textContent  = timeLabel(t, true);
+    to.textContent   = timeLabel(new Date(+t + spanMs / 2));
+    nowBtn.style.visibility = offsetMs ? 'visible' : 'hidden';
+    win.setAttribute('aria-valuemin', +FIRST); win.setAttribute('aria-valuemax', +LAST);
+    win.setAttribute('aria-valuenow', +t);     win.setAttribute('aria-valuetext', mid.textContent);
+    ends.forEach(function(el) {
+      el.setAttribute('aria-valuenow', Math.round(log * 100));
+      el.setAttribute('aria-valuetext', from.textContent + ' to ' + to.textContent);
+    });
+  };
+}
+
+// ── Drawing ───────────────────────────────────────────────────
+// Waves come before bars: the first wave drawn sets the opening span.
 var updates = [
   makeRings('alm-rings', 'almanac', 640), makeWaves('alm-waves', 'alm-rings', '#1c1610'),
   makeRings('cos-rings', 'cosmos',  640), makeWaves('cos-waves', 'cos-rings', '#c8a35d'),
+  makeTimeBar('alm-time-bar'), makeTimeBar('cos-time-bar'),
 ];
-var shown = now;
-runUpdates = function(now) { shown = now; updates.forEach(function(u) { u(now); }); };
-runUpdates(now);  // first draw — don't wait a second for the next tick
-window.addEventListener('resize', function() { runUpdates(shown); });
+function draw() {
+  var t = shownTime();
+  updates.forEach(function(u) { u(t); });
+}
+runUpdates = function(now) { clock = now; draw(); };
+draw();  // first draw — don't wait a second for the next tick
+window.addEventListener('resize', redraw);
 </script>
 </body>
 </html>

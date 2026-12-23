@@ -16,6 +16,10 @@ var SMIHULA_T_CURR = 25;   // current cycle length (years)
 var SMIHULA_DEN = SMIHULA_T_CURR * (1/SMIHULA_T_PREV + 1/SMIHULA_T_CURR) / 2;
 function smihulaCycleFrac(now) {
   var t = (now - SMIHULA_START) / (365.25 * 86400000);
+  if (t < 0 || t > SMIHULA_T_CURR) {   // other cycles: follow the global chirp below
+    var phase = smihulaGlobalPhase(2015 + t);
+    return phase - Math.floor(phase);
+  }
   var num = t / SMIHULA_T_PREV
           + (1/SMIHULA_T_CURR - 1/SMIHULA_T_PREV) * t * t / (2 * SMIHULA_T_CURR);
   return Math.max(0, Math.min(1, num / SMIHULA_DEN));
@@ -36,6 +40,16 @@ function smihulaGlobalPhase(t) {
   return -(SM_WMIN*(SM_TCROSS-t) + SM_PHICROSS);
 }
 
+// Inverse of smihulaGlobalPhase: the year at which a given phase is reached.
+function smihulaYearAt(phase) {
+  var lo = -10000, hi = 10000;
+  for (var i = 0; i < 60; i++) {
+    var mid = (lo + hi) / 2;
+    if (smihulaGlobalPhase(mid) < phase) lo = mid; else hi = mid;
+  }
+  return hi;
+}
+
 function moonPhaseName(frac) {
   var P = [[0.037,'New'],[0.213,'Waxing crescent'],[0.287,'First quarter'],
     [0.463,'Waxing gibbous'],[0.537,'Full'],[0.713,'Waning gibbous'],
@@ -54,10 +68,12 @@ function getRingData(now) {
   // Calendar days counted in UTC so daylight saving cannot shift them
   var dayOfYear  = (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(now.getFullYear(), 0, 1)) / 86400000 + 1;
   var daysInYear = (Date.UTC(now.getFullYear() + 1, 0, 1) - Date.UTC(now.getFullYear(), 0, 1)) / 86400000;
-  var smYears = Math.max(0, (now - SMIHULA_START) / (365.25 * 86400000));
+  var smYear  = 2015 + (now - SMIHULA_START) / (365.25 * 86400000);
+  var smCycle = Math.floor(smihulaGlobalPhase(smYear) + 1e-9);
+  var smStart = smihulaYearAt(smCycle), smLength = smihulaYearAt(smCycle + 1) - smStart;
   return [
     { frac: smihulaCycleFrac(now), name: 'Smihula wave',
-      value: 'year ' + smYears.toFixed(1) + ' / 25', note: 'wave of innovation, since 2015' },
+      value: 'year ' + Math.max(0, smYear - smStart).toFixed(1) + ' / ' + Math.round(smLength), note: 'wave of innovation, since ' + Math.round(smStart) },
     { frac: ((yr % 100)  + 100)  % 100  / 100, name: 'Century',
       value: 'year ' + Math.floor(yr % 100) + ' / 100', note: Math.floor(yr % 100) + '% of the century' },
     { frac: ((yr % 10)   + 10)   % 10   / 10, name: 'Decade',
@@ -67,7 +83,7 @@ function getRingData(now) {
     { frac: moonFrac, name: 'Month',
       value: 'day ' + (moonFrac * MOON_SYN_MS / 86400000).toFixed(1) + ' / 29.5', note: moonPhaseName(moonFrac) + ' moon' },
     { frac: dayFrac, name: 'Day',
-      value: pad2(now.getHours()) + ':' + pad2(now.getMinutes()), note: Math.floor(dayFrac * 100) + '% of today' },
+      value: pad2(now.getHours()) + ':' + pad2(now.getMinutes()), note: Math.floor(dayFrac * 100) + '% of the day' },
     { frac: sec / 60, name: 'Heartbeat',
       value: pad2(now.getSeconds()) + '″ / 60', note: 'seconds in this minute' },
   ];
