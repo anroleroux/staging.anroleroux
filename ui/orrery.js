@@ -57,29 +57,44 @@ function moonPhaseName(frac) {
   return P.find(function(x){ return frac <= x[0]; })[1];
 }
 
+// Years count as in Date: 0 is 1 BC, -1 is 2 BC. The Date constructor reads 0-99 as
+// 1900-1999, so early years have to be set afterwards.
+function makeDate(year, month, day) {
+  var d = new Date(2000, month, day);
+  d.setFullYear(year, month, day);
+  return d;
+}
+function yearName(y) { return y < 1 ? (1 - y) + ' BC' : y < 1000 ? 'AD ' + y : '' + y; }
+function yearRange(a, b) {
+  if (a === b) return yearName(a);
+  if (b < 1) return (1 - a) + ' – ' + yearName(b);
+  return yearName(a) + ' – ' + (a < 1 ? yearName(b) : b);
+}
+
 function getRingData(now) {
   var sec = now.getSeconds() + now.getMilliseconds() / 1000;
   var dayFrac = (now.getHours() + now.getMinutes() / 60 + sec / 3600) / 24;
   var moonFrac = (((now - MOON_REF) % MOON_SYN_MS) + MOON_SYN_MS) % MOON_SYN_MS / MOON_SYN_MS;
-  var y0 = new Date(now.getFullYear(), 0, 1);
-  var y1 = new Date(now.getFullYear() + 1, 0, 1);
+  var y0 = makeDate(now.getFullYear(), 0, 1);
+  var y1 = makeDate(now.getFullYear() + 1, 0, 1);
   var yearFrac = (now - y0) / (y1 - y0);
   var yr = now.getFullYear() + yearFrac;
-  // Calendar days counted in UTC so daylight saving cannot shift them
-  var dayOfYear  = (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(now.getFullYear(), 0, 1)) / 86400000 + 1;
-  var daysInYear = (Date.UTC(now.getFullYear() + 1, 0, 1) - Date.UTC(now.getFullYear(), 0, 1)) / 86400000;
+  var inCentury = ((yr % 100) + 100) % 100, inDecade = ((yr % 10) + 10) % 10, decade = Math.floor(yr / 10) * 10;
+  // Rounded to whole days, so daylight saving cannot shift them
+  var dayOfYear  = Math.round((makeDate(now.getFullYear(), now.getMonth(), now.getDate()) - y0) / 86400000) + 1;
+  var daysInYear = Math.round((y1 - y0) / 86400000);
   var smYear  = 2015 + (now - SMIHULA_START) / (365.25 * 86400000);
   var smCycle = Math.floor(smihulaGlobalPhase(smYear) + 1e-9);
   var smStart = smihulaYearAt(smCycle), smLength = smihulaYearAt(smCycle + 1) - smStart;
   return [
     { frac: smihulaCycleFrac(now), name: 'Smihula wave',
-      value: 'year ' + Math.max(0, smYear - smStart).toFixed(1) + ' / ' + Math.round(smLength), note: 'wave of innovation, since ' + Math.round(smStart) },
-    { frac: ((yr % 100)  + 100)  % 100  / 100, name: 'Century',
-      value: 'year ' + Math.floor(yr % 100) + ' / 100', note: Math.floor(yr % 100) + '% of the century' },
-    { frac: ((yr % 10)   + 10)   % 10   / 10, name: 'Decade',
-      value: 'year ' + Math.floor(yr % 10) + ' / 10', note: 'the ' + Math.floor(yr / 10) * 10 + 's' },
+      value: 'year ' + Math.max(0, smYear - smStart).toFixed(1) + ' / ' + Math.round(smLength), note: 'wave of innovation, since ' + yearName(Math.round(smStart)) },
+    { frac: inCentury / 100, name: 'Century',
+      value: 'year ' + Math.floor(inCentury) + ' / 100', note: Math.floor(inCentury) + '% of the century' },
+    { frac: inDecade / 10, name: 'Decade',
+      value: 'year ' + Math.floor(inDecade) + ' / 10', note: decade < 1000 ? yearRange(decade, decade + 9) : 'the ' + decade + 's' },
     { frac: yearFrac, name: 'Solar',
-      value: 'day ' + dayOfYear + ' / ' + daysInYear, note: Math.floor(yearFrac * 100) + '% of ' + now.getFullYear() },
+      value: 'day ' + dayOfYear + ' / ' + daysInYear, note: Math.floor(yearFrac * 100) + '% of ' + yearName(now.getFullYear()) },
     // Half a cycle ahead, so the planet and its wave peak at full moon
     { frac: (moonFrac + 0.5) % 1, name: 'Lunar',
       value: moonPhaseName(moonFrac) + (/^(New|Full)$/.test(moonPhaseName(moonFrac)) ? ' moon' : ''),
