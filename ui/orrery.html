@@ -56,6 +56,8 @@
   .orrery-stage h1 { margin: 0; padding: 0; font-weight: 400; }
   /* Fit the dial and time bar on one screen */
   .orrery-stage #alm-rings svg, .orrery-stage #cos-rings svg { height: clamp(300px, calc(100svh - 4 * var(--ms6)), 640px); }
+  /* Hidden, but keeping its space: the waves are placed by it */
+  .dial-off #alm-rings, .dial-off #cos-rings { visibility: hidden; }
 
   /* ── Time bar: drag an end to zoom, slide the middle to travel ── */
   .time-bar { position: relative; width: 100%; max-width: 960px; box-sizing: border-box; padding: 0 var(--ms1); margin-top: var(--ms0); font-family: var(--mono); font-size: var(--ts11); }
@@ -261,6 +263,10 @@
 // height. That moment sits at the dial's centre, joined to the planet by a level line;
 // or, with `throughPlanets`, each wave is shifted sideways to run through its planet.
 var throughPlanets = false;
+// The dial can be hidden, leaving the waves and events; there are then no planets to
+// run through, so `throughPlanets` has no effect
+var showDial = true;
+function wavesShifted() { return throughPlanets && showDial; }
 var START_UNITS_PER_YEAR = 10;   // opening scale, in dial units (outer ring radius = 240)
 
 // A wave fades out as zooming out shortens it, from FADE_FROM_PX down to nothing at
@@ -294,7 +300,7 @@ function waveY(i, data, t, years) {
 }
 function planetX(i, data) { return RADII[i] * Math.sin(2 * Math.PI * data[i].frac); }
 // Where wave i has the moment shown
-function momentX(i, data) { return throughPlanets ? planetX(i, data) : 0; }
+function momentX(i, data) { return wavesShifted() ? planetX(i, data) : 0; }
 
 function makeWaves(svgId, ringsId, colour, updateRings) {
   var svg = document.getElementById(svgId);
@@ -339,7 +345,7 @@ function makeWaves(svgId, ringsId, colour, updateRings) {
     // Redraw only once the waves have moved visibly
     var moment = Math.floor(now / Math.min(3600000, 0.05 / unitsPerYear * YEAR_MS));
     var selected = updateRings.selected();
-    var key = [throughPlanets, selected, m.width, m.height, m.cx, m.cy, k, spanMs, moment].join();
+    var key = [throughPlanets, showDial, selected, m.width, m.height, m.cx, m.cy, k, spanMs, moment].join();
     if (key === drawn) return;
     drawn = key;
 
@@ -349,7 +355,7 @@ function makeWaves(svgId, ringsId, colour, updateRings) {
 
     var data = getRingData(now);
 
-    axis.setAttribute('visibility', throughPlanets ? 'hidden' : 'visible');
+    axis.setAttribute('visibility', wavesShifted() ? 'hidden' : 'visible');
     paths.forEach(function(path, i) {
       var r = RADII[i], period = PERIODS[i];
       var wave = (period || SMIHULA_T_CURR) * unitsPerYear;
@@ -358,7 +364,7 @@ function makeWaves(svgId, ringsId, colour, updateRings) {
       var fade = solid ? 1 : clamp((wave * k - FADE_TO_PX) / (FADE_FROM_PX - FADE_TO_PX), 0, 1);
       path.setAttribute('visibility', fade ? 'visible' : 'hidden');
       [links[i], joints[i]].forEach(function(n) {
-        n.setAttribute('visibility', fade && !throughPlanets ? 'visible' : 'hidden');
+        n.setAttribute('visibility', fade && showDial && !throughPlanets ? 'visible' : 'hidden');
       });
       if (!fade) return;
       path.setAttribute('opacity', solid ? 0.9 : (0.6 * fade).toFixed(3));
@@ -678,7 +684,7 @@ function makeEvents(id, ringsId, updateRings) {
   };
 }
 
-// Checkboxes under the bar: one per event group, then the wave position. Each theme
+// Checkboxes under the bar: one per event group, then the dial and wave position. Each theme
 // has its own copy, kept in step.
 function addToggle(text, get, set, key, hasDots, hasSpans) {
   var boxes = [];
@@ -688,7 +694,7 @@ function addToggle(text, get, set, key, hasDots, hasSpans) {
     label.append(box);
     if (key) {
       var dot = document.createElement('span');
-      dot.className = 'event-' + key; 
+      dot.className = 'event-' + key;
       if (hasDots) dot.textContent = hasSpans ? '●\u00a0' : '●';
       if (hasSpans) dot.innerHTML += '<svg width="15" height="9" aria-hidden="true"><path class="event-span" d="M.5 .5v8M.5 4.5h14M14.5 .5v8"/></svg>';
       label.append(dot);
@@ -706,6 +712,12 @@ function addToggle(text, get, set, key, hasDots, hasSpans) {
 EVENT_GROUPS.forEach(function(group) {
   addToggle(group.name, function() { return group.shown; }, function(on) { group.shown = on; }, group.key,
     group.events.some(function(e) { return !e.end; }), group.events.some(function(e) { return e.end; }));
+});
+addToggle('Orrery', function() { return showDial; }, function(on) {
+  showDial = on;
+  if (!on) { almRings.clear(); cosRings.clear(); }
+  document.getElementById('live-wrapper').classList.toggle('dial-off', !on);
+  document.querySelectorAll('.dial-hint').forEach(function(n) { n.textContent = on ? 'tap a planet or event' : 'tap an event'; });
 });
 addToggle('Waves through planets', function() { return throughPlanets; }, function(on) { throughPlanets = on; });
 

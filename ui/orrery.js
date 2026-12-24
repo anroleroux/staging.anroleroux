@@ -94,6 +94,9 @@ function getRingData(now) {
 // Place a readout diagonally off the point (px, py), kept within a W by H box so it
 // can never widen the page. Returns where a leader line from the point should end.
 function placeHud(hud, W, H, px, py, toRight, toBottom) {
+  // Measure from the corner: new text at the old position could reach past the page
+  // edge for a moment, and phones then widen the whole page
+  hud.style.transform = '';
   var w = hud.offsetWidth, h = hud.offsetHeight, gap = 24, inset = 8;
   var left = toRight ? px + gap : px - gap - w;
   var top  = toBottom ? py + gap : py - gap - h;
@@ -189,6 +192,10 @@ function makeRings(containerId, palette, size) {
       ring.planet.setAttribute('aria-pressed', i === selected);
       ring.planet.setAttribute('aria-label', data[i].name + ': ' + data[i].value + ', ' + data[i].note);
     });
+    // Sizes are in px; k converts from SVG units. Read them before the text changes, so
+    // that the page is never laid out with new text at the old position (see placeHud).
+    var W = container.clientWidth, H = container.clientHeight, k = Math.min(W, H) / 540;
+
     hud.hidden = selected < 0;
     leader.setAttribute('visibility', selected < 0 ? 'hidden' : 'visible');
     if (selected < 0) return;
@@ -198,8 +205,6 @@ function makeRings(containerId, palette, size) {
     hudValue.textContent = data[selected].value;
     hudNote.textContent  = data[selected].note;
 
-    // Sizes are in px; k converts from SVG units
-    var W = container.clientWidth, H = container.clientHeight, k = Math.min(W, H) / 540;
     var end = placeHud(hud, W, H, W / 2 + ring.x * k, H / 2 + ring.y * k, ring.x >= 0, ring.y >= 0);
     leader.setAttribute('x1', ring.x.toFixed(2)); leader.setAttribute('y1', ring.y.toFixed(2));
     leader.setAttribute('x2', ((end.x - W / 2) / k).toFixed(2)); leader.setAttribute('y2', ((end.y - H / 2) / k).toFixed(2));
