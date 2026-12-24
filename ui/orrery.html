@@ -570,9 +570,10 @@ function makeEvents(id, ringsId, updateRings) {
         var gap = Math.hypot(Math.max(0, n.at.x0 - x, x - n.at.x1), n.at.y - y);
         if (gap < bestGap) { best = j; bestGap = gap; }
       });
-      // A line can cross a planet: let the planet have the click
+      // A line can cross a planet: let the planet have the click. The other theme's
+      // hidden layer lies in the same place, so its planets don't count.
       var planet = EVENTS[best].isSpan && under
-        .map(function(n) { return n.closest('.planet'); }).filter(Boolean)[0];
+        .map(function(n) { return layer.contains(n) && n.closest('.planet'); }).filter(Boolean)[0];
       if (planet) planet.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       else select(best);
     });

@@ -89,6 +89,8 @@ var EVENT_GROUPS = [
     { date: '1942-01-08', end: '2018-03-14', priority: 1, title: 'Hawking', text: 'English physicist who showed that black holes should give off radiation.' },
   ] },
   { name: 'Mathematics', key: 'mathematics', events: [
+    { date: '250-01-01', when: 'around AD 250', priority: 3, title: 'Diophantus', text: 'Diophantus of Alexandria writes the Arithmetica, a collection of problems solved with equations.' },
+    { date: '263-01-01', when: 'AD 263', priority: 3, title: 'Liu Hui’s pi', text: 'The Chinese mathematician Liu Hui works out pi as about 3.1416, using shapes with many sides.' },
     { date: '628-01-01', when: 'AD 628', priority: 1, title: 'Zero', text: 'The Indian mathematician Brahmagupta sets out rules for calculating with zero and negative numbers.' },
     { date: '820-01-01', when: 'around AD 820', priority: 1, title: 'Algebra', text: 'Al-Khwarizmi, working in Baghdad, writes the book that gives algebra its name.' },
     { date: '1202-01-01', when: '1202', priority: 2, title: 'Hindu-Arabic numerals', text: 'Fibonacci’s Liber Abaci helps bring the digits 0 to 9 into everyday use in Europe.' },
@@ -166,6 +168,7 @@ var EVENT_GROUPS = [
     { date: '1990-08-02', end: '1991-02-28', priority: 3, title: 'Gulf War', text: 'A coalition led by the United States drives Iraq out of Kuwait.' },
     { date: '2001-10-07', end: '2021-08-30', priority: 2, title: 'War in Afghanistan', text: 'A coalition led by the United States topples the Taliban, who return to power 20 years later.' },
     { date: '2003-03-20', end: '2011-12-18', priority: 3, title: 'Iraq War', text: 'The United States and its allies overthrow Saddam Hussein. Years of insurgency follow.' },
+    { date: '220-01-01', when: 'AD 220 – 280', end: '280-05-01', priority: 2, title: 'Three Kingdoms', text: 'The Han dynasty ends, and Wei, Shu and Wu fight for control of China.' },
   ] },
   { name: 'Greeks', key: 'greeks', brief: true, events: [
     { date: '-750-01-01', when: 'around the 8th century BC', priority: 2, title: 'Homer', text: 'Poet credited with the Iliad and the Odyssey. When he lived, or whether he was one person, is unknown.' },
@@ -190,6 +193,7 @@ var EVENT_GROUPS = [
     { date: '100-01-01', when: 'around AD 100 – 170', end: '170-01-01', priority: 2, title: 'Ptolemy', text: 'Astronomer in Alexandria whose Earth-centred model lasted some 1,400 years.' },
     { date: '129-01-01', when: 'around AD 129 – 216', end: '216-01-01', priority: 3, title: 'Galen', text: 'Physician whose writings guided medicine for more than a thousand years.' },
     { date: '360-01-01', when: 'around AD 360 – 415', end: '415-03-01', priority: 2, title: 'Hypatia', text: 'Mathematician and philosopher who taught in Alexandria and was killed by a mob.' },
+    { date: '204-01-01', when: 'around AD 204 – 270', end: '270-01-01', priority: 3, title: 'Plotinus', text: 'Philosopher who built on Plato’s ideas and founded Neoplatonism.' },
   ] },
   { name: 'Romans', key: 'romans', brief: true, events: [
     { date: '-236-01-01', when: 'around 236 – 183 BC', end: '-183-01-01', priority: 3, title: 'Scipio Africanus', text: 'General who defeated Hannibal at Zama and won the Second Punic War.' },
@@ -212,6 +216,13 @@ var EVENT_GROUPS = [
     { date: '272-02-27', when: 'around AD 272 – 337', end: '337-05-22', priority: 1, title: 'Constantine', text: 'First Christian emperor. He founded Constantinople as a new capital.' },
     { date: '354-11-13', end: '430-08-28', priority: 2, title: 'Augustine', text: 'North African bishop and theologian who wrote the Confessions and The City of God.' },
     { date: '482-01-01', when: 'AD 482 – 565', end: '565-11-14', priority: 2, title: 'Justinian', text: 'Eastern Roman emperor who codified Roman law and built the Hagia Sophia.' },
+    { date: '145-04-11', end: '211-02-04', priority: 2, title: 'Septimius Severus', text: 'Emperor born in Leptis Magna, in today’s Libya, who founded a new dynasty. He died in York.' },
+    { date: '240-01-01', when: 'around AD 240 – 274', end: '274-01-01', priority: 3, title: 'Zenobia', text: 'Queen of Palmyra in Syria who broke away from Rome and conquered Egypt.' },
+    { date: '212-07-01', when: 'AD 212', priority: 2, title: 'Citizenship for all', text: 'Emperor Caracalla makes nearly all free people in the Roman Empire citizens.' },
+    { date: '235-03-01', when: 'AD 235 – 284', end: '284-11-20', priority: 1, title: 'Third-century crisis', text: 'Civil war, invasion, plague and dozens of rival emperors nearly break the empire apart.' },
+    { date: '260-06-01', when: 'AD 260', priority: 3, title: 'Valerian captured', text: 'Shapur I of Persia takes Valerian prisoner, the first Roman emperor captured in battle.' },
+    { date: '312-10-28', priority: 2, title: 'Milvian Bridge', text: 'Constantine defeats his rival Maxentius outside Rome, a victory he credits to the Christian God.' },
+    { date: '313-02-01', when: 'AD 313', priority: 2, title: 'Edict of Milan', text: 'Constantine and Licinius allow everyone in the empire, Christians included, to worship freely.' },
   ] },
   // Dates are estimates. Before the kings they follow the Bible’s own count (1 Kings 6:1);
   // many scholars place Moses and the Exodus in the 13th century BC instead.
@@ -260,6 +271,9 @@ var EVENT_GROUPS = [
     { date: '95-01-01', when: 'around AD 95', priority: 3, title: 'Revelation', text: 'John writes down his visions on the island of Patmos, the last book of the Bible.' },
   ] },
   { name: 'Middle Ages', key: 'medieval', brief: true, events: [
+    { date: '224-04-28', when: 'AD 224 – 651', end: '651-01-01', priority: 2, title: 'Sasanian Empire', text: 'The last great Persian empire before Islam, and Rome’s main rival in the east.' },
+    { date: '250-01-02', when: 'around AD 250 – 900', end: '900-01-01', priority: 2, title: 'Classic Maya', text: 'Maya cities such as Tikal and Palenque flourish in Central America and Mexico.' },
+    { date: '320-01-01', when: 'around AD 320 – 550', end: '550-01-02', priority: 2, title: 'Gupta Empire', text: 'A golden age of science, art and literature in northern India.' },
     { date: '406-01-01', when: 'around AD 406 – 453', end: '453-03-01', priority: 2, title: 'Attila', text: 'Ruler of the Huns whose raids shook both halves of the Roman Empire.' },
     { date: '570-01-01', when: 'around AD 570 – 632', end: '632-06-08', priority: 1, title: 'Muhammad', text: 'Founder of Islam, whom Muslims honour as the last prophet. He united much of Arabia.' },
     { date: '624-02-17', when: 'AD 624 – 705', end: '705-12-16', priority: 3, title: 'Wu Zetian', text: 'The only woman to rule China as emperor in her own right.' },
