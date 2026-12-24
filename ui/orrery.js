@@ -91,6 +91,19 @@ function getRingData(now) {
   ];
 }
 
+// Place a readout diagonally off the point (px, py), kept within a W by H box so it
+// can never widen the page. Returns where a leader line from the point should end.
+function placeHud(hud, W, H, px, py, toRight, toBottom) {
+  var w = hud.offsetWidth, h = hud.offsetHeight, gap = 24, inset = 8;
+  var left = toRight ? px + gap : px - gap - w;
+  var top  = toBottom ? py + gap : py - gap - h;
+  left = Math.max(inset, Math.min(W - w - inset, left));
+  if (top < 0) top = py + gap;
+  if (top + h > H) top = py - gap - h;
+  hud.style.transform = 'translate(' + left.toFixed(1) + 'px,' + top.toFixed(1) + 'px)';
+  return { x: Math.max(left, Math.min(left + w, px)), y: Math.max(top, Math.min(top + h, py)) };
+}
+
 function makeRings(containerId, palette, size) {
   var isCosmos = palette === 'cosmos';
   var stroke     = isCosmos ? '#c8a35d' : '#1c1610';
@@ -185,22 +198,11 @@ function makeRings(containerId, palette, size) {
     hudValue.textContent = data[selected].value;
     hudNote.textContent  = data[selected].note;
 
-    // Place it diagonally outward from the planet, kept within the dial's box so
-    // it can never widen the page. Sizes are in px; k converts from SVG units.
+    // Sizes are in px; k converts from SVG units
     var W = container.clientWidth, H = container.clientHeight, k = Math.min(W, H) / 540;
-    var w = hud.offsetWidth, h = hud.offsetHeight, gap = 24, inset = 8;
-    var px = W / 2 + ring.x * k, py = H / 2 + ring.y * k;
-    var left = ring.x >= 0 ? px + gap : px - gap - w;
-    var top  = ring.y >= 0 ? py + gap : py - gap - h;
-    left = Math.max(inset, Math.min(W - w - inset, left));
-    if (top < 0) top = py + gap;
-    if (top + h > H) top = py - gap - h;
-    hud.style.transform = 'translate(' + left.toFixed(1) + 'px,' + top.toFixed(1) + 'px)';
-
-    // Leader runs to the nearest point of the readout
-    var ex = Math.max(left, Math.min(left + w, px)), ey = Math.max(top, Math.min(top + h, py));
+    var end = placeHud(hud, W, H, W / 2 + ring.x * k, H / 2 + ring.y * k, ring.x >= 0, ring.y >= 0);
     leader.setAttribute('x1', ring.x.toFixed(2)); leader.setAttribute('y1', ring.y.toFixed(2));
-    leader.setAttribute('x2', ((ex - W / 2) / k).toFixed(2)); leader.setAttribute('y2', ((ey - H / 2) / k).toFixed(2));
+    leader.setAttribute('x2', ((end.x - W / 2) / k).toFixed(2)); leader.setAttribute('y2', ((end.y - H / 2) / k).toFixed(2));
   }
 
   function select(i) { selected = i === selected ? -1 : i; drawHud(); if (update.onselect) update.onselect(); }
@@ -242,6 +244,7 @@ function makeRings(containerId, palette, size) {
   }
   // Lets a page react to the clicked planet (index into RADII, -1 for none)
   update.selected = function() { return selected; };
+  update.clear = function() { if (selected >= 0) select(selected); };
   update.onselect = null;
   return update;
 }

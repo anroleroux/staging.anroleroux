@@ -83,6 +83,24 @@
   .cosmos .time-end { background: var(--gold); color: var(--ink); }
   .cosmos .time-mid { color: var(--gold); }
 
+  /* ── Events: dots with labels, riding on their group's wave ── */
+  .orrery-events { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .event { cursor: pointer; pointer-events: auto; outline: none; -webkit-tap-highlight-color: transparent; }
+  .event text { font-family: var(--mono); font-size: var(--ts11); text-anchor: middle; paint-order: stroke; stroke-width: 4px; stroke-linejoin: round; }
+  .event:focus-visible .event-hit { stroke: currentColor; }
+  .orrery-stage .dial-hud { z-index: 2; }
+  .orrery-stage .dial-hud-note { white-space: pre-line; }
+  .time-bar { z-index: 1; }
+  .time-groups { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ms-3) var(--ms1); margin-top: var(--ms-1); }
+  .time-groups label { display: flex; align-items: center; gap: var(--ms-4); cursor: pointer; }
+  .time-groups input { margin: 0; cursor: pointer; }
+  .almanac .time-groups input { accent-color: var(--accent); }
+  .cosmos .time-groups input { accent-color: var(--gold); color-scheme: dark; }
+  .almanac .event { color: var(--accent); }
+  .almanac .event text { fill: var(--ink); stroke: var(--paper); }
+  .cosmos .event { color: var(--bone); }
+  .cosmos .event text { fill: var(--bone); stroke: var(--ink); }
+
   .orrery-waves { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   </style>
 
@@ -144,7 +162,8 @@
       <svg class="orrery-waves" id="alm-waves" aria-hidden="true"></svg>
       <h1 class="alm-section-num">Time Orrery</h1>
       <div id="alm-rings"></div>
-      <p class="dial-hint">tap a planet</p>
+      <svg class="orrery-events" id="alm-events"></svg>
+      <p class="dial-hint">tap a planet or event</p>
       <div class="time-bar" id="alm-time-bar">
         <div class="time-track">
           <div class="time-window" role="slider" tabindex="0" aria-label="Travel through time">
@@ -154,6 +173,7 @@
         </div>
         <div class="time-labels"><span class="time-from"></span><span class="time-mid"></span><span class="time-to"></span></div>
         <div class="time-help"><span>drag ends to zoom · slide to travel</span><button class="sp-scrub-btn time-now">now</button></div>
+        <div class="time-groups"></div>
       </div>
     </main>
 
@@ -190,7 +210,8 @@
       <svg class="orrery-waves" id="cos-waves" aria-hidden="true"></svg>
       <h1 class="cos-section-eyebrow">Time Orrery</h1>
       <div id="cos-rings"></div>
-      <p class="dial-hint">tap a planet</p>
+      <svg class="orrery-events" id="cos-events"></svg>
+      <p class="dial-hint">tap a planet or event</p>
       <div class="time-bar" id="cos-time-bar">
         <div class="time-track">
           <div class="time-window" role="slider" tabindex="0" aria-label="Travel through time">
@@ -200,6 +221,7 @@
         </div>
         <div class="time-labels"><span class="time-from"></span><span class="time-mid"></span><span class="time-to"></span></div>
         <div class="time-help"><span>drag ends to zoom · slide to travel</span><button class="sp-scrub-btn time-now">now</button></div>
+        <div class="time-groups"></div>
       </div>
     </main>
 
@@ -219,6 +241,7 @@
 
 <script src="index.js"></script>
 <script src="orrery.js"></script>
+<script src="orrery-events.js"></script>
 <script>
 // ── Waves ─────────────────────────────────────────────────────
 // Each planet rides a horizontal sine wave: amplitude = its ring radius, shifted
@@ -238,8 +261,26 @@ var MIN_SPAN = 60000, MAX_SPAN = 500 * YEAR_MS;
 // Cycle length in years, in RADII order. Smihula (null) has a changing one.
 var PERIODS = [null, 100, 10, 1, MOON_SYN_MS / YEAR_MS, 1 / 365.25, 1 / (365.25 * 1440)];
 
+// Where the dial sits on the page, and the time scale, in dial units and px
+function measure(svg, dial) {
+  var s = svg.getBoundingClientRect(), d = dial.getBoundingClientRect();
+  if (!s.width || !d.width) return null;
+  var k = Math.min(d.width, d.height) / 540;
+  if (spanMs === null) spanMs = s.width / k / START_UNITS_PER_YEAR * YEAR_MS;
+  return { width: s.width, height: s.height, k: k, unitsPerYear: s.width / k / (spanMs / YEAR_MS),
+    cx: d.left - s.left + d.width / 2, cy: d.top - s.top + d.height / 2 };
+}
+
+// Height of wave i, some years away from the moment t (y points down, as in SVG)
+function waveY(i, data, t, years) {
+  var tNow = t.getFullYear() + data[3].frac, period = PERIODS[i];
+  var cycles = period ? years / period : smihulaGlobalPhase(tNow + years) - smihulaGlobalPhase(tNow);
+  return -RADII[i] * Math.cos(2 * Math.PI * (data[i].frac + cycles));
+}
+// A wave is shifted sideways by its planet's x, so that it passes through the planet
+function planetX(i, data) { return RADII[i] * Math.sin(2 * Math.PI * data[i].frac); }
+
 function makeWaves(svgId, ringsId, colour, updateRings) {
-  updateRings.onselect = function() { redraw(); };
   var svg = document.getElementById(svgId);
   var dial = document.querySelector('#' + ringsId + ' svg');
   var paths = RADII.map(function() {
@@ -257,29 +298,25 @@ function makeWaves(svgId, ringsId, colour, updateRings) {
     // by under 1%, so it is switched off here to keep them exactly on the waves.
     dial.style.animation = 'none';
     if (layer.style.opacity === '0') return;   // the other theme is showing
-    var s = svg.getBoundingClientRect(), d = dial.getBoundingClientRect();
-    if (!s.width || !d.width) return;
-
-    var k  = Math.min(d.width, d.height) / 540;
-    if (spanMs === null) spanMs = s.width / k / START_UNITS_PER_YEAR * YEAR_MS;
-    var unitsPerYear = s.width / k / (spanMs / YEAR_MS);
+    var m = measure(svg, dial);
+    if (!m) return;
+    var k = m.k, unitsPerYear = m.unitsPerYear;
 
     // Redraw only once the waves have moved visibly
     var moment = Math.floor(now / Math.min(3600000, 0.05 / unitsPerYear * YEAR_MS));
     var selected = updateRings.selected();
-    var key = [selected, s.width, s.height, d.left - s.left, d.top - s.top, d.width, d.height, spanMs, moment].join();
+    var key = [selected, m.width, m.height, m.cx, m.cy, k, spanMs, moment].join();
     if (key === drawn) return;
     drawn = key;
 
-    var x0 = -(d.left - s.left + d.width / 2) / k, y0 = -(d.top - s.top + d.height / 2) / k;
-    var x1 = x0 + s.width / k;
-    svg.setAttribute('viewBox', [x0, y0, s.width / k, s.height / k].join(' '));
+    var x0 = -m.cx / k, y0 = -m.cy / k;
+    var x1 = x0 + m.width / k;
+    svg.setAttribute('viewBox', [x0, y0, m.width / k, m.height / k].join(' '));
 
     var data = getRingData(now);
-    var tNow = now.getFullYear() + data[3].frac;
 
     paths.forEach(function(path, i) {
-      var r = RADII[i], frac = data[i].frac, period = PERIODS[i];
+      var r = RADII[i], period = PERIODS[i];
       var wave = (period || SMIHULA_T_CURR) * unitsPerYear;
 
       var solid = i === selected;
@@ -294,12 +331,10 @@ function makeWaves(svgId, ringsId, colour, updateRings) {
         return;
       }
 
-      var px = r * Math.sin(2 * Math.PI * frac);
+      var px = planetX(i, data);
       var step = Math.min(4, wave / 48), d = '';
       for (var x = x0; x <= x1 + step; x += step) {
-        var years = (x - px) / unitsPerYear;
-        var cycles = period ? years / period : smihulaGlobalPhase(tNow + years) - smihulaGlobalPhase(tNow);
-        d += (d ? ' L ' : 'M ') + x.toFixed(2) + ' ' + (-r * Math.cos(2 * Math.PI * (frac + cycles))).toFixed(2);
+        d += (d ? ' L ' : 'M ') + x.toFixed(2) + ' ' + waveY(i, data, now, (x - px) / unitsPerYear).toFixed(2);
       }
       path.setAttribute('d', d);
     });
@@ -396,12 +431,150 @@ function makeTimeBar(id) {
   };
 }
 
+// ── Events ────────────────────────────────────────────────────
+var EVENTS = [];
+EVENT_GROUPS.forEach(function(group) {
+  group.shown = true;
+  group.events.forEach(function(e) {
+    var p = e.date.split('-');
+    EVENTS.push({ group: group, title: e.title, text: e.text, priority: e.priority,
+      time: +new Date(p[0], p[1] - 1, p[2]),
+      when: e.when || +p[2] + ' ' + new Date(p[0], p[1] - 1, p[2]).toLocaleString('en', { month: 'long' }) + ' ' + p[0] });
+  });
+});
+// Most important first: each event only has to make room for those before it
+EVENTS.sort(function(a, b) { return a.priority - b.priority || a.time - b.time; });
+
+function makeEvents(id, ringsId, updateRings) {
+  var svg = document.getElementById(id), stage = svg.parentNode;
+  var dial = document.querySelector('#' + ringsId + ' svg');
+  var layer = svg.closest('.almanac, .cosmos');
+  var selected = -1, widths = null, measuredAt = 0;
+
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(SVG_NS, name);
+    for (var a in attrs) n.setAttribute(a, attrs[a]);
+    parent.appendChild(n);
+    return n;
+  }
+  var leader = el('line', { stroke: 'currentColor', 'stroke-width': 0.75, 'class': 'event' }, svg);
+  var nodes = EVENTS.map(function(e, i) {
+    var g = el('g', { 'class': 'event', role: 'button', tabindex: 0, 'aria-label': e.title + ', ' + e.when }, svg);
+    el('circle', { 'class': 'event-hit', r: 12, fill: 'transparent' }, g);
+    var dot = el('circle', { r: 3, fill: 'currentColor' }, g), label = el('text', {}, g);
+    label.textContent = e.title;
+    g.addEventListener('click', function() { select(i); });
+    g.addEventListener('keydown', function(ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); select(i); }
+    });
+    return { g: g, dot: dot, label: label };
+  });
+
+  var hud = document.createElement('div');
+  hud.className = 'dial-hud'; hud.hidden = true;
+  var parts = ['name', 'value', 'note'].map(function(p) {
+    var n = document.createElement('div');
+    n.className = 'dial-hud-' + p;
+    return hud.appendChild(n);
+  });
+  stage.appendChild(hud);
+
+  // One readout at a time: opening an event closes the planet's, and vice versa
+  function select(i) {
+    selected = i === selected ? -1 : i;
+    if (selected >= 0) updateRings.clear();
+    redraw();
+  }
+  updateRings.onselect = function() {
+    if (updateRings.selected() >= 0) selected = -1;
+    redraw();
+  };
+  stage.addEventListener('click', function(e) {
+    if (selected >= 0 && !e.target.closest('.event, .time-bar')) select(selected);
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && selected >= 0) select(selected);
+  });
+  document.fonts.ready.then(function() { widths = null; redraw(); });
+
+  return function update(t) {
+    if (layer.style.opacity === '0') return;
+    var m = measure(svg, dial);
+    if (!m) return;
+    if (!widths || measuredAt !== m.width) {
+      widths = nodes.map(function(n) { return n.label.getComputedTextLength(); });
+      measuredAt = m.width;
+    }
+    var data = getRingData(t), pxPerMs = m.unitsPerYear * m.k / YEAR_MS;
+    var earlier = [], open = null;
+
+    EVENTS.forEach(function(e, i) {
+      var n = nodes[i];
+      if (!e.group.shown) { n.g.setAttribute('visibility', 'hidden'); return; }
+
+      // Room towards more important events: a label needs both labels to fit side
+      // by side, a dot just needs some air. Depends on zoom only, never on travel.
+      var labelRoom = Infinity, dotRoom = Infinity;
+      earlier.forEach(function(j) {
+        var gap = Math.abs(e.time - EVENTS[j].time) * pxPerMs;
+        dotRoom = Math.min(dotRoom, gap);
+        labelRoom = Math.min(labelRoom, gap / ((widths[i] + widths[j]) / 2 + 12));
+      });
+      earlier.push(i);
+      var isOpen = i === selected;
+      var dotFade = isOpen ? 1 : clamp((dotRoom - 10) / 14, 0, 1);
+      var labelFade = isOpen ? 0 : clamp((labelRoom - 1) / 0.3, 0, 1);
+
+      var years = (e.time - t) / YEAR_MS, ring = e.group.ring;
+      var x = m.cx + (planetX(ring, data) + years * m.unitsPerYear) * m.k;
+      var onPage = x > -widths[i] && x < m.width + widths[i];
+      n.g.setAttribute('visibility', dotFade && onPage ? 'visible' : 'hidden');
+      if (!dotFade || !onPage) return;
+
+      var y = m.cy + waveY(ring, data, t, years) * m.k;
+      n.g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')');
+      n.dot.setAttribute('opacity', dotFade.toFixed(2)); n.dot.setAttribute('r', isOpen ? 5 : 3);
+      n.label.setAttribute('opacity', labelFade.toFixed(2));
+      n.label.setAttribute('visibility', labelFade ? 'inherit' : 'hidden');
+      n.label.setAttribute('y', y < m.cy ? -11 : 20);   // outside the wave's crest or trough
+      if (isOpen && x >= 0 && x <= m.width) open = { event: e, x: x, y: y };
+    });
+
+    hud.hidden = !open;
+    leader.setAttribute('visibility', open ? 'visible' : 'hidden');
+    if (!open) return;
+    parts[0].textContent = open.event.group.name;
+    parts[1].textContent = open.event.title;
+    parts[2].textContent = open.event.when + '\n' + open.event.text;
+    var end = placeHud(hud, m.width, m.height, open.x, open.y, open.x < m.width / 2, open.y > m.cy);
+    leader.setAttribute('x1', open.x); leader.setAttribute('y1', open.y);
+    leader.setAttribute('x2', end.x);  leader.setAttribute('y2', end.y);
+  };
+}
+
+// One checkbox per group, kept in step between the two themes
+var groupBoxes = [];
+document.querySelectorAll('.time-groups').forEach(function(row) {
+  EVENT_GROUPS.forEach(function(group) {
+    var label = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox'; box.checked = group.shown;
+    label.append(box, group.name);
+    row.appendChild(label);
+    groupBoxes.push({ group: group, box: box });
+    box.addEventListener('change', function() {
+      group.shown = box.checked;
+      groupBoxes.forEach(function(b) { b.box.checked = b.group.shown; });
+      redraw();
+    });
+  });
+});
+
 // ── Drawing ───────────────────────────────────────────────────
 // Waves come before bars: the first wave drawn sets the opening span.
 var almRings = makeRings('alm-rings', 'almanac', 640), cosRings = makeRings('cos-rings', 'cosmos', 640);
 var updates = [
-  almRings, makeWaves('alm-waves', 'alm-rings', '#1c1610', almRings),
-  cosRings, makeWaves('cos-waves', 'cos-rings', '#c8a35d', cosRings),
+  almRings, makeWaves('alm-waves', 'alm-rings', '#1c1610', almRings), makeEvents('alm-events', 'alm-rings', almRings),
+  cosRings, makeWaves('cos-waves', 'cos-rings', '#c8a35d', cosRings), makeEvents('cos-events', 'cos-rings', cosRings),
   makeTimeBar('alm-time-bar'), makeTimeBar('cos-time-bar'),
 ];
 function draw() {
