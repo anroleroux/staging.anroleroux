@@ -2,12 +2,12 @@
 //
 //   ring      the wave the group rides on, as an index into RADII (0 = Smihula);
 //             leave it out to scatter the group at random heights instead
-//   hollow    true draws open dots, to tell groups apart
+//   key       names the group's colour: .event-<key> in orrery.html
 //   date      YYYY-MM-DD; add `when` to show other text, e.g. for approximate dates
 //   priority  1 = most important. When events crowd together, the higher number
 //             fades first: label, then dot.
 var EVENT_GROUPS = [
-  { name: 'Technology', ring: 0, events: [
+  { name: 'Technology', key: 'technology', ring: 0, events: [
     { date: '1440-01-01', when: 'around 1440', priority: 1, title: 'Printing press', text: 'Gutenberg develops movable-type printing in Europe, making books cheap to copy.' },
     { date: '1769-01-05', priority: 1, title: 'Steam engine', text: 'James Watt patents the separate condenser, making steam power efficient enough to drive industry.' },
     { date: '1800-03-20', priority: 2, title: 'Battery', text: 'Alessandro Volta describes the first battery, a steady source of electric current.' },
@@ -32,7 +32,7 @@ var EVENT_GROUPS = [
     { date: '2015-12-21', priority: 3, title: 'Reusable rocket', text: 'SpaceX lands an orbital rocket booster upright after launch for the first time.' },
     { date: '2022-11-30', priority: 1, title: 'ChatGPT', text: 'OpenAI releases ChatGPT, bringing conversational AI to a mass audience.' },
   ] },
-  { name: 'Science', hollow: true, events: [
+  { name: 'Science', key: 'science', events: [
     { date: '1543-05-24', when: '1543', priority: 1, title: 'Heliocentrism', text: 'Copernicus publishes his case that the Earth travels around the Sun.' },
     { date: '1610-01-07', priority: 2, title: 'Moons of Jupiter', text: 'Galileo sees moons through his telescope that clearly do not circle the Earth.' },
     { date: '1687-07-05', priority: 1, title: 'Laws of motion', text: 'Isaac Newton’s Principia explains motion and gravity with one set of laws.' },

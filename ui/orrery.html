@@ -88,9 +88,6 @@
   .event { cursor: pointer; pointer-events: auto; outline: none; -webkit-tap-highlight-color: transparent; }
   .event text { font-family: var(--mono); font-size: var(--ts11); text-anchor: middle; paint-order: stroke; stroke-width: 4px; stroke-linejoin: round; }
   .event-dot { fill: currentColor; }
-  .event-hollow { stroke: currentColor; stroke-width: 1.5px; }
-  .almanac .event-hollow { fill: var(--paper); }
-  .cosmos .event-hollow { fill: var(--ink); }
   .event:focus-visible .event-hit { stroke: currentColor; }
   .orrery-stage .dial-hud { z-index: 2; }
   .orrery-stage .dial-hud-note { white-space: pre-line; }
@@ -100,9 +97,11 @@
   .time-groups input { margin: 0; cursor: pointer; }
   .almanac .time-groups input { accent-color: var(--accent); }
   .cosmos .time-groups input { accent-color: var(--gold); color-scheme: dark; }
-  .almanac .event { color: var(--accent); }
+  .almanac .event-technology { color: var(--accent); }
+  .almanac .event-science { color: #1f6480; }
   .almanac .event text { fill: var(--ink); stroke: var(--paper); }
-  .cosmos .event { color: var(--bone); }
+  .cosmos .event-technology { color: #f0946c; }
+  .cosmos .event-science { color: #7cc4dc; }
   .cosmos .event text { fill: var(--bone); stroke: var(--ink); }
 
   .orrery-waves { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -502,11 +501,11 @@ function makeEvents(id, ringsId, updateRings) {
     parent.appendChild(n);
     return n;
   }
-  var leader = el('line', { stroke: 'currentColor', 'stroke-width': 0.75, 'class': 'event' }, svg);
+  var leader = el('line', { stroke: 'currentColor', 'stroke-width': 0.75 }, svg);
   var nodes = EVENTS.map(function(e, i) {
-    var g = el('g', { 'class': 'event', role: 'button', tabindex: 0, 'aria-label': e.title + ', ' + e.when }, svg);
+    var g = el('g', { 'class': 'event event-' + e.group.key, role: 'button', tabindex: 0, 'aria-label': e.title + ', ' + e.when }, svg);
     el('circle', { 'class': 'event-hit', r: 12, fill: 'transparent' }, g);
-    var dot = el('circle', { r: 3, 'class': e.group.hollow ? 'event-hollow' : 'event-dot' }, g), label = el('text', {}, g);
+    var dot = el('circle', { r: 3, 'class': 'event-dot' }, g), label = el('text', {}, g);
     label.textContent = e.title;
     g.addEventListener('click', function() { select(i); });
     g.addEventListener('keydown', function(ev) {
@@ -594,6 +593,7 @@ function makeEvents(id, ringsId, updateRings) {
     hud.hidden = !open;
     leader.setAttribute('visibility', open ? 'visible' : 'hidden');
     if (!open) return;
+    leader.setAttribute('class', 'event-' + open.event.group.key);
     parts[0].textContent = open.event.group.name;
     parts[1].textContent = open.event.title;
     parts[2].textContent = open.event.when + '\n' + open.event.text;
@@ -605,12 +605,18 @@ function makeEvents(id, ringsId, updateRings) {
 
 // Checkboxes under the bar: one per event group, then the wave position. Each theme
 // has its own copy, kept in step.
-function addToggle(text, get, set) {
+function addToggle(text, get, set, key) {
   var boxes = [];
   document.querySelectorAll('.time-groups').forEach(function(row) {
     var label = document.createElement('label'), box = document.createElement('input');
     box.type = 'checkbox'; box.checked = get();
-    label.append(box, text);
+    label.append(box);
+    if (key) {
+      var dot = document.createElement('span');
+      dot.className = 'event-' + key; dot.textContent = '●';
+      label.append(dot);
+    }
+    label.append(text);
     row.appendChild(label);
     boxes.push(box);
     box.addEventListener('change', function() {
@@ -621,7 +627,7 @@ function addToggle(text, get, set) {
   });
 }
 EVENT_GROUPS.forEach(function(group) {
-  addToggle((group.hollow ? '○ ' : '● ') + group.name, function() { return group.shown; }, function(on) { group.shown = on; });
+  addToggle(group.name, function() { return group.shown; }, function(on) { group.shown = on; }, group.key);
 });
 addToggle('Waves through planets', function() { return throughPlanets; }, function(on) { throughPlanets = on; });
 
