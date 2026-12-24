@@ -244,8 +244,11 @@
 <script src="orrery-events.js"></script>
 <script>
 // ── Waves ─────────────────────────────────────────────────────
-// Each planet rides a horizontal sine wave: amplitude = its ring radius, shifted
-// so the wave passes through the planet. x is time, on one scale for all waves.
+// Each planet has a horizontal sine wave with its ring radius as amplitude. x is time,
+// on one scale for all waves. The wave's height at the moment shown is its planet's
+// height. That moment sits at the dial's centre, joined to the planet by a level line;
+// or, with `throughPlanets`, each wave is shifted sideways to run through its planet.
+var throughPlanets = false;
 var START_UNITS_PER_YEAR = 10;   // opening scale, in dial units (outer ring radius = 240)
 
 // A wave fades out as zooming out shortens it, from FADE_FROM_PX down to nothing at
@@ -277,8 +280,9 @@ function waveY(i, data, t, years) {
   var cycles = period ? years / period : smihulaGlobalPhase(tNow + years) - smihulaGlobalPhase(tNow);
   return -RADII[i] * Math.cos(2 * Math.PI * (data[i].frac + cycles));
 }
-// A wave is shifted sideways by its planet's x, so that it passes through the planet
 function planetX(i, data) { return RADII[i] * Math.sin(2 * Math.PI * data[i].frac); }
+// Where wave i has the moment shown
+function momentX(i, data) { return throughPlanets ? planetX(i, data) : 0; }
 
 function makeWaves(svgId, ringsId, colour, updateRings) {
   var svg = document.getElementById(svgId);
@@ -289,6 +293,12 @@ function makeWaves(svgId, ringsId, colour, updateRings) {
     p.setAttribute('stroke-width', '1.2'); p.setAttribute('fill', 'none');
     svg.appendChild(p);
     return p;
+  });
+  var links = RADII.map(function() {
+    var l = document.createElementNS(SVG_NS, 'line');
+    l.setAttribute('stroke', colour); l.setAttribute('stroke-width', '0.75');
+    svg.appendChild(l);
+    return l;
   });
   var layer = svg.closest('.almanac, .cosmos');
   var drawn = '';
@@ -305,7 +315,7 @@ function makeWaves(svgId, ringsId, colour, updateRings) {
     // Redraw only once the waves have moved visibly
     var moment = Math.floor(now / Math.min(3600000, 0.05 / unitsPerYear * YEAR_MS));
     var selected = updateRings.selected();
-    var key = [selected, m.width, m.height, m.cx, m.cy, k, spanMs, moment].join();
+    var key = [throughPlanets, selected, m.width, m.height, m.cx, m.cy, k, spanMs, moment].join();
     if (key === drawn) return;
     drawn = key;
 
@@ -322,16 +332,21 @@ function makeWaves(svgId, ringsId, colour, updateRings) {
       var solid = i === selected;
       var fade = solid ? 1 : clamp((wave * k - FADE_TO_PX) / (FADE_FROM_PX - FADE_TO_PX), 0, 1);
       path.setAttribute('visibility', fade ? 'visible' : 'hidden');
+      links[i].setAttribute('visibility', fade && !throughPlanets ? 'visible' : 'hidden');
       if (!fade) return;
       path.setAttribute('opacity', solid ? 0.9 : (0.6 * fade).toFixed(3));
       path.setAttribute('stroke-dasharray', solid ? 'none' : '0 5');
+      links[i].setAttribute('opacity', path.getAttribute('opacity'));
+      links[i].setAttribute('x2', planetX(i, data).toFixed(2));
+      links[i].setAttribute('y1', waveY(i, data, now, 0).toFixed(2));
+      links[i].setAttribute('y2', waveY(i, data, now, 0).toFixed(2));
 
       if (wave * k < MIN_WAVE_PX) {
         path.setAttribute('d', 'M ' + x0 + ' ' + -r + ' H ' + x1 + ' M ' + x1 + ' ' + r + ' H ' + x0);
         return;
       }
 
-      var px = planetX(i, data);
+      var px = momentX(i, data);
       var step = Math.min(4, wave / 48), d = '';
       for (var x = x0; x <= x1 + step; x += step) {
         d += (d ? ' L ' : 'M ') + x.toFixed(2) + ' ' + waveY(i, data, now, (x - px) / unitsPerYear).toFixed(2);
@@ -526,7 +541,7 @@ function makeEvents(id, ringsId, updateRings) {
       var labelFade = isOpen ? 0 : clamp((labelRoom - 1) / 0.3, 0, 1);
 
       var years = (e.time - t) / YEAR_MS, ring = e.group.ring;
-      var x = m.cx + (planetX(ring, data) + years * m.unitsPerYear) * m.k;
+      var x = m.cx + (momentX(ring, data) + years * m.unitsPerYear) * m.k;
       var onPage = x > -widths[i] && x < m.width + widths[i];
       n.g.setAttribute('visibility', dotFade && onPage ? 'visible' : 'hidden');
       if (!dotFade || !onPage) return;
@@ -552,22 +567,27 @@ function makeEvents(id, ringsId, updateRings) {
   };
 }
 
-// One checkbox per group, kept in step between the two themes
-var groupBoxes = [];
-document.querySelectorAll('.time-groups').forEach(function(row) {
-  EVENT_GROUPS.forEach(function(group) {
+// Checkboxes under the bar: one per event group, then the wave position. Each theme
+// has its own copy, kept in step.
+function addToggle(text, get, set) {
+  var boxes = [];
+  document.querySelectorAll('.time-groups').forEach(function(row) {
     var label = document.createElement('label'), box = document.createElement('input');
-    box.type = 'checkbox'; box.checked = group.shown;
-    label.append(box, group.name);
+    box.type = 'checkbox'; box.checked = get();
+    label.append(box, text);
     row.appendChild(label);
-    groupBoxes.push({ group: group, box: box });
+    boxes.push(box);
     box.addEventListener('change', function() {
-      group.shown = box.checked;
-      groupBoxes.forEach(function(b) { b.box.checked = b.group.shown; });
+      set(box.checked);
+      boxes.forEach(function(b) { b.checked = get(); });
       redraw();
     });
   });
+}
+EVENT_GROUPS.forEach(function(group) {
+  addToggle(group.name, function() { return group.shown; }, function(on) { group.shown = on; });
 });
+addToggle('Waves through planets', function() { return throughPlanets; }, function(on) { throughPlanets = on; });
 
 // ── Drawing ───────────────────────────────────────────────────
 // Waves come before bars: the first wave drawn sets the opening span.
