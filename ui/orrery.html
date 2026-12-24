@@ -300,6 +300,12 @@ function makeWaves(svgId, ringsId, colour, updateRings) {
     svg.appendChild(l);
     return l;
   });
+  // Marks the moment shown; reaches just past the outer ring
+  var axis = document.createElementNS(SVG_NS, 'path');
+  axis.setAttribute('class', 'orrery-axis');
+  axis.setAttribute('d', 'M 0 -256 V 256');
+  axis.setAttribute('stroke', colour); axis.setAttribute('stroke-width', '0.75'); axis.setAttribute('opacity', '0.3');
+  svg.insertBefore(axis, svg.firstChild);
   var layer = svg.closest('.almanac, .cosmos');
   var drawn = '';
 
@@ -325,6 +331,7 @@ function makeWaves(svgId, ringsId, colour, updateRings) {
 
     var data = getRingData(now);
 
+    axis.setAttribute('visibility', throughPlanets ? 'hidden' : 'visible');
     paths.forEach(function(path, i) {
       var r = RADII[i], period = PERIODS[i];
       var wave = (period || SMIHULA_T_CURR) * unitsPerYear;
