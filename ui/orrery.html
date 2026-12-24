@@ -88,7 +88,7 @@
   .event { cursor: pointer; pointer-events: auto; outline: none; -webkit-tap-highlight-color: transparent; }
   .event text { font-family: var(--mono); font-size: var(--ts11); text-anchor: middle; paint-order: stroke; stroke-width: 4px; stroke-linejoin: round; }
   .event-dot { fill: currentColor; }
-  .event-span { stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .event-span { fill: none; stroke: currentColor; stroke-width: 1; }
   .event-span-hit { stroke: transparent; stroke-width: 16; }
   .event:focus-visible .event-hit { stroke: currentColor; }
   .orrery-stage .dial-hud { z-index: 2; }
@@ -534,7 +534,7 @@ function makeEvents(id, ringsId, updateRings) {
   var nodes = EVENTS.map(function(e, i) {
     var g = el('g', { 'class': 'event event-' + e.group.key, role: 'button', tabindex: 0, 'aria-label': e.title + ', ' + e.when }, svg);
     var hit = el(e.isSpan ? 'line' : 'circle', { 'class': e.isSpan ? 'event-hit event-span-hit' : 'event-hit' }, g);
-    var mark = el(e.isSpan ? 'line' : 'circle', { 'class': e.isSpan ? 'event-span' : 'event-dot' }, g);
+    var mark = el(e.isSpan ? 'path' : 'circle', { 'class': e.isSpan ? 'event-span' : 'event-dot' }, g);
     if (e.isSpan) svg.insertBefore(g, svg.firstChild);   // lines go beneath the dots
     else { hit.setAttribute('r', 12); hit.setAttribute('fill', 'transparent'); }
     var label = el('text', {}, g);
@@ -632,12 +632,14 @@ function makeEvents(id, ringsId, updateRings) {
       if (!markFade || !onPage) return;
 
       n.g.setAttribute('transform', 'translate(' + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ')');
-      n.mark.setAttribute('opacity', (markFade * (e.isSpan && !isOpen ? 0.6 : 1)).toFixed(2));
+      n.mark.setAttribute('opacity', (markFade * (e.isSpan && !isOpen ? 0.8 : 1)).toFixed(2));
       if (e.isSpan) {
-        [n.hit, n.mark].forEach(function(line) {
-          line.setAttribute('x1', (Math.max(p.x0, -20) - p.x).toFixed(1));
-          line.setAttribute('x2', (Math.min(p.x1, W + 20) - p.x).toFixed(1));
-        });
+        var from = (Math.max(p.x0, -20) - p.x).toFixed(1), to = (Math.min(p.x1, W + 20) - p.x).toFixed(1);
+        n.hit.setAttribute('x1', from);
+        n.hit.setAttribute('x2', to);
+        // A line with a small upright stop at each end, like a graph axis
+        n.mark.style.strokeWidth = isOpen ? 2 : '';
+        n.mark.setAttribute('d', 'M' + from + ' -4V4M' + from + ' 0H' + to + 'M' + to + ' -4V4');
       } else n.mark.setAttribute('r', isOpen ? 5 : 3);
       n.label.setAttribute('opacity', labelFade.toFixed(2));
       n.label.setAttribute('visibility', labelFade ? 'inherit' : 'hidden');
@@ -668,7 +670,8 @@ function addToggle(text, get, set, key, isSpan) {
     label.append(box);
     if (key) {
       var dot = document.createElement('span');
-      dot.className = 'event-' + key; dot.textContent = isSpan ? '━' : '●';
+      dot.className = 'event-' + key; if (isSpan) dot.innerHTML = '<svg width="15" height="9" aria-hidden="true"><path class="event-span" d="M.5 .5v8M.5 4.5h14M14.5 .5v8"/></svg>';
+      else dot.textContent = '●';
       label.append(dot);
     }
     label.append(text);
