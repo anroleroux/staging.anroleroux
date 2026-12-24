@@ -55,7 +55,7 @@
   }
   .orrery-stage h1 { margin: 0; padding: 0; font-weight: 400; }
   /* Fit the dial and time bar on one screen */
-  .orrery-stage #alm-rings svg, .orrery-stage #cos-rings svg { height: clamp(300px, calc(100svh - 4 * var(--ms6)), 640px); }
+  .orrery-stage #alm-rings svg, .orrery-stage #cos-rings svg { height: clamp(300px, calc(100svh - 5 * var(--ms6) + var(--ms2)), 640px); }
   /* Hidden, but keeping its space: the waves are placed by it */
   .dial-off #alm-rings, .dial-off #cos-rings { visibility: hidden; }
 
@@ -97,14 +97,15 @@
   .orrery-stage .dial-hud { z-index: 2; }
   .orrery-stage .dial-hud-note { white-space: pre-line; }
   .time-bar { z-index: 1; }
-  .time-groups { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ms-3) var(--ms1); margin-top: var(--ms-1); }
-  .time-groups label { display: flex; align-items: center; gap: var(--ms-4); cursor: pointer; }
-  .time-groups input { margin: 0; cursor: pointer; }
-  .almanac .time-groups input { accent-color: var(--accent); }
-  .cosmos .time-groups input { accent-color: var(--gold); color-scheme: dark; }
+  /* Event groups in a column on the left, the other switches in one on the right */
+  .time-toggles { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ms1); margin-top: var(--ms-1); }
+  .time-groups, .time-options { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ms-4); }
+  .time-toggles label { display: flex; align-items: center; gap: var(--ms-4); cursor: pointer; }
+  .time-toggles input { margin: 0; cursor: pointer; }
+  .almanac .time-toggles input { accent-color: var(--accent); }
+  .cosmos .time-toggles input { accent-color: var(--gold); color-scheme: dark; }
   .almanac .event-technology { color: var(--accent); }
   .almanac .event-science { color: #1f6480; }
-  .almanac .event-scientists { color: #6d4384; }
   .almanac .event-mathematics { color: #3f6b2c; }
   .almanac .event-wars { color: #b01e55; }
   .almanac .event-greeks { color: #0b7a75; }
@@ -114,7 +115,6 @@
   .almanac .event text { fill: var(--ink); stroke: var(--paper); }
   .cosmos .event-technology { color: #f0946c; }
   .cosmos .event-science { color: #7cc4dc; }
-  .cosmos .event-scientists { color: #c0a0e2; }
   .cosmos .event-mathematics { color: #93cf7e; }
   .cosmos .event-wars { color: #f07aa6; }
   .cosmos .event-greeks { color: #5fd3c4; }
@@ -174,7 +174,7 @@
   <div id="alm-layer" class="almanac">
 
     <nav class="alm-nav">
-      <a class="alm-brand" href="/" style="text-decoration:none;color:inherit">A·lR</a>
+      <a class="alm-brand" href="/">A·lR <em>— home</em></a>
       <div class="alm-edition">
         <span id="alm-date">May 21, 2026</span>
       </div>
@@ -195,7 +195,7 @@
         </div>
         <div class="time-labels"><span class="time-from"></span><span class="time-mid"></span><span class="time-to"></span></div>
         <div class="time-help"><span>drag ends to zoom · slide to travel</span><button class="sp-scrub-btn time-now">now</button></div>
-        <div class="time-groups"></div>
+        <div class="time-toggles"><div class="time-groups"></div><div class="time-options"></div></div>
       </div>
     </main>
 
@@ -221,7 +221,7 @@
     <svg class="cos-stars" viewBox="0 0 1440 2400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
 
     <nav class="cos-nav">
-      <a class="cos-brand" href="/" style="text-decoration:none;color:inherit">A · lR</a>
+      <a class="cos-brand" href="/">A·lR <em>— home</em></a>
       <div class="cos-nav-right">
         <span><span class="dot">●</span> now <span id="cos-time">00:00:00</span></span>
         <span id="cos-date">Jan 1 2026</span>
@@ -243,7 +243,7 @@
         </div>
         <div class="time-labels"><span class="time-from"></span><span class="time-mid"></span><span class="time-to"></span></div>
         <div class="time-help"><span>drag ends to zoom · slide to travel</span><button class="sp-scrub-btn time-now">now</button></div>
-        <div class="time-groups"></div>
+        <div class="time-toggles"><div class="time-groups"></div><div class="time-options"></div></div>
       </div>
     </main>
 
@@ -695,23 +695,25 @@ function makeEvents(id, ringsId, updateRings) {
   };
 }
 
-// Checkboxes under the bar: one per event group, then the dial and wave position. Each theme
-// has its own copy, kept in step.
+// Checkboxes under the bar: event groups on the left, the dial and wave position on the
+// right. Each theme has its own copy, kept in step.
 function addToggle(text, get, set, key, hasDots, hasSpans) {
   var boxes = [];
-  document.querySelectorAll('.time-groups').forEach(function(row) {
+  document.querySelectorAll(key ? '.time-groups' : '.time-options').forEach(function(column) {
     var label = document.createElement('label'), box = document.createElement('input');
     box.type = 'checkbox'; box.checked = get();
     label.append(box);
     if (key) {
-      var dot = document.createElement('span');
-      dot.className = 'event-' + key;
-      if (hasDots) dot.textContent = hasSpans ? '●\u00a0' : '●';
-      if (hasSpans) dot.innerHTML += '<svg width="15" height="9" aria-hidden="true"><path class="event-span" d="M.5 .5v8M.5 4.5h14M14.5 .5v8"/></svg>';
-      label.append(dot);
+      // A dot and a line, each keeping its space when unused so that the names line up
+      var symbol = document.createElement('span');
+      symbol.className = 'event-' + key;
+      symbol.innerHTML = '<svg width="27" height="9" aria-hidden="true">' +
+        (hasDots ? '<circle class="event-dot" cx="4" cy="4.5" r="3.5"/>' : '') +
+        (hasSpans ? '<path class="event-span" d="M12.5 .5v8M12.5 4.5h14M26.5 .5v8"/>' : '') + '</svg>';
+      label.append(symbol);
     }
     label.append(text);
-    row.appendChild(label);
+    column.appendChild(label);
     boxes.push(box);
     box.addEventListener('change', function() {
       set(box.checked);

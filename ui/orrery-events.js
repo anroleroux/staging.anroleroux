@@ -63,8 +63,6 @@ var EVENT_GROUPS = [
     { date: '2012-07-04', priority: 1, title: 'Higgs boson', text: 'CERN announces the particle that confirms how others gain mass.' },
     { date: '2015-09-14', priority: 2, title: 'Gravitational waves', text: 'LIGO makes the first detection of ripples in space-time, from two merging black holes.' },
     { date: '2019-04-10', priority: 3, title: 'Black hole image', text: 'The Event Horizon Telescope team releases the first image of a black hole.' },
-  ] },
-  { name: 'Scientists', key: 'scientists', events: [
     { date: '1473-02-19', end: '1543-05-24', priority: 2, title: 'Copernicus', text: 'Polish astronomer who placed the Sun, not the Earth, at the centre.' },
     { date: '1564-02-15', end: '1642-01-08', priority: 1, title: 'Galileo', text: 'Italian astronomer and physicist who turned the telescope to the sky and tested ideas by experiment.' },
     { date: '1571-12-27', end: '1630-11-15', priority: 3, title: 'Kepler', text: 'German astronomer who showed that planets move in ellipses.' },
