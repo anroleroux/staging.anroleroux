@@ -9,16 +9,18 @@
 //             it has room, instead of fading it for being short
 //   priority  1 = most important. When events crowd together, the higher number
 //             fades first: label, then dot.
+// Dates and descriptions were checked against Wikipedia, Wikidata and web sources in
+// December 2026. Where sources disagree, the most widely supported date is used.
 var EVENT_GROUPS = [
   { name: 'Technology', key: 'technology', ring: 0, events: [
-    { date: '1440-01-01', when: 'around 1440', priority: 1, title: 'Printing press', text: 'Gutenberg develops movable-type printing in Europe, making books cheap to copy.' },
+    { date: '1450-01-01', when: 'around 1450', priority: 1, title: 'Printing press', text: 'Gutenberg develops movable-type printing in Europe, making books cheap to copy.' },
     { date: '1769-01-05', priority: 1, title: 'Steam engine', text: 'James Watt patents the separate condenser, making steam power efficient enough to drive industry.' },
     { date: '1800-03-20', priority: 2, title: 'Battery', text: 'Alessandro Volta describes the first battery, a steady source of electric current.' },
     { date: '1844-05-24', priority: 3, title: 'Telegraph', text: 'Samuel Morse sends “What hath God wrought” from Washington to Baltimore.' },
     { date: '1876-03-10', priority: 2, title: 'Telephone', text: 'Alexander Graham Bell makes the first intelligible telephone call, to his assistant next door.' },
-    { date: '1879-10-22', when: 'October 1879', priority: 3, title: 'Light bulb', text: 'Thomas Edison tests a carbon-filament bulb that lasts long enough to be practical.' },
+    { date: '1879-10-22', priority: 3, title: 'Light bulb', text: 'Thomas Edison tests a carbon-filament bulb that lasts long enough to be practical.' },
     { date: '1886-01-29', priority: 2, title: 'Automobile', text: 'Karl Benz applies for a patent on his petrol-powered motor car.' },
-    { date: '1901-12-12', priority: 3, title: 'Radio', text: 'Guglielmo Marconi reports receiving the first radio signal sent across the Atlantic.' },
+    { date: '1901-12-12', priority: 3, title: 'Radio', text: 'Guglielmo Marconi reports receiving the first radio signal sent across the Atlantic, a claim still debated.' },
     { date: '1903-12-17', priority: 1, title: 'First flight', text: 'The Wright brothers make the first controlled, powered flight, lasting 12 seconds.' },
     { date: '1932-04-14', priority: 1, title: 'Atom split', text: 'John Cockcroft and Ernest Walton split the atomic nucleus with artificially accelerated particles.' },
     { date: '1942-12-02', priority: 3, title: 'Nuclear reactor', text: 'Chicago Pile-1 reaches the first self-sustaining nuclear chain reaction.' },
@@ -49,7 +51,7 @@ var EVENT_GROUPS = [
     { date: '1905-06-30', when: 'June 1905', priority: 3, title: 'Special relativity', text: 'Albert Einstein shows that time and distance depend on the observer’s motion.' },
     { date: '1915-11-25', priority: 1, title: 'General relativity', text: 'Albert Einstein presents gravity as the curving of space and time.' },
     { date: '1928-09-28', when: 'September 1928', priority: 2, title: 'Penicillin', text: 'Alexander Fleming notices a mould that kills bacteria, leading to antibiotics.' },
-    { date: '1929-01-17', when: '1929', priority: 3, title: 'Expanding universe', text: 'Edwin Hubble shows that distant galaxies are moving away from us.' },
+    { date: '1929-01-17', when: '1929', priority: 3, title: 'Expanding universe', text: 'Edwin Hubble shows that the farther away a galaxy is, the faster it moves away from us.' },
     { date: '1953-04-25', priority: 1, title: 'DNA structure', text: 'James Watson and Francis Crick publish the double helix, drawing on Rosalind Franklin’s X-ray work.' },
     { date: '1965-07-01', when: '1965', priority: 3, title: 'Big Bang echo', text: 'Arno Penzias and Robert Wilson report the faint glow left over from the early universe.' },
     { date: '1980-05-08', priority: 2, title: 'Smallpox ends', text: 'The World Health Assembly declares smallpox eradicated.' },
@@ -95,7 +97,7 @@ var EVENT_GROUPS = [
     { date: '1801-01-01', when: '1801', priority: 3, title: 'Number theory', text: 'Gauss publishes Disquisitiones Arithmeticae, the start of modern number theory.' },
     { date: '1822-01-01', when: '1822', priority: 2, title: 'Fourier series', text: 'Joseph Fourier shows how to build complicated signals out of simple waves.' },
     { date: '1829-01-01', when: '1829', priority: 2, title: 'Curved geometry', text: 'Nikolai Lobachevsky publishes a geometry in which Euclid’s parallel rule does not hold.' },
-    { date: '1832-05-29', priority: 3, title: 'Group theory', text: 'Évariste Galois writes down his ideas on symmetry and equations the night before a fatal duel.' },
+    { date: '1832-05-29', priority: 3, title: 'Group theory', text: 'The night before a fatal duel, Évariste Galois sums up his work on equations and symmetry in a letter to a friend.' },
     { date: '1854-01-01', when: '1854', priority: 3, title: 'Boolean logic', text: 'George Boole turns logic into algebra, later the basis of digital circuits.' },
     { date: '1859-11-01', when: 'November 1859', priority: 1, title: 'Riemann hypothesis', text: 'Bernhard Riemann makes a conjecture about the pattern of the primes. It is still unproven.' },
     { date: '1874-01-01', when: '1874', priority: 2, title: 'Sizes of infinity', text: 'Georg Cantor proves that some infinities are larger than others.' },
@@ -131,7 +133,7 @@ var EVENT_GROUPS = [
   ] },
   { name: 'Wars', key: 'wars', brief: true, events: [
     { date: '1095-11-27', end: '1291-05-18', priority: 2, title: 'Crusades', text: 'European Christian armies fight for control of the Holy Land, until the fall of Acre.' },
-    { date: '1206-01-01', end: '1279-03-19', priority: 2, title: 'Mongol conquests', text: 'Genghis Khan and his successors build the largest connected land empire in history.' },
+    { date: '1206-01-01', end: '1279-03-19', priority: 2, title: 'Mongol conquests', text: 'Genghis Khan and his successors build the largest connected land empire in history, up to the conquest of Song China.' },
     { date: '1337-05-24', end: '1453-10-19', priority: 1, title: 'Hundred Years’ War', text: 'England and France fight, on and off, over the French throne and territory.' },
     { date: '1455-05-22', end: '1487-06-16', priority: 3, title: 'Wars of the Roses', text: 'The houses of Lancaster and York fight for the English throne.' },
     { date: '1618-05-23', end: '1648-10-24', priority: 1, title: 'Thirty Years’ War', text: 'A religious and political war devastates Central Europe, ending in the Peace of Westphalia.' },
@@ -142,7 +144,7 @@ var EVENT_GROUPS = [
     { date: '1850-12-01', end: '1864-08-01', priority: 3, title: 'Taiping Rebellion', text: 'A civil war in Qing China kills tens of millions of people.' },
     { date: '1853-10-16', end: '1856-03-30', priority: 3, title: 'Crimean War', text: 'Russia fights the Ottoman Empire, Britain, France and Sardinia.' },
     { date: '1861-04-12', end: '1865-04-09', priority: 2, title: 'American Civil War', text: 'The Union defeats the breakaway Confederacy, and slavery is abolished.' },
-    { date: '1870-07-19', end: '1871-05-10', priority: 3, title: 'Franco-Prussian War', text: 'Prussia and its allies defeat France, and Germany is united.' },
+    { date: '1870-07-19', end: '1871-01-28', priority: 3, title: 'Franco-Prussian War', text: 'Prussia and its allies defeat France, and Germany is united.' },
     { date: '1879-01-11', end: '1879-07-04', priority: 3, title: 'Anglo-Zulu War', text: 'The Zulu win at Isandlwana, but Britain goes on to defeat their kingdom.' },
     { date: '1899-10-11', end: '1902-05-31', priority: 2, title: 'South African War', text: 'Britain defeats the two Boer republics. Also called the Anglo-Boer War.' },
     { date: '1914-07-28', end: '1918-11-11', priority: 1, title: 'World War I', text: 'A crisis in the Balkans draws in the great powers. Trench warfare kills millions.' },
