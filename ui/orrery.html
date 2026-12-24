@@ -83,11 +83,13 @@
   .cosmos .time-end { background: var(--gold); color: var(--ink); }
   .cosmos .time-mid { color: var(--gold); }
 
-  /* ── Events: dots with labels, on their group's wave or scattered ── */
+  /* ── Events: labelled dots and spans, on their group's wave or scattered ── */
   .orrery-events { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .event { cursor: pointer; pointer-events: auto; outline: none; -webkit-tap-highlight-color: transparent; }
   .event text { font-family: var(--mono); font-size: var(--ts11); text-anchor: middle; paint-order: stroke; stroke-width: 4px; stroke-linejoin: round; }
   .event-dot { fill: currentColor; }
+  .event-span { stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .event-span-hit { stroke: transparent; stroke-width: 16; }
   .event:focus-visible .event-hit { stroke: currentColor; }
   .orrery-stage .dial-hud { z-index: 2; }
   .orrery-stage .dial-hud-note { white-space: pre-line; }
@@ -99,9 +101,11 @@
   .cosmos .time-groups input { accent-color: var(--gold); color-scheme: dark; }
   .almanac .event-technology { color: var(--accent); }
   .almanac .event-science { color: #1f6480; }
+  .almanac .event-scientists { color: #6d4384; }
   .almanac .event text { fill: var(--ink); stroke: var(--paper); }
   .cosmos .event-technology { color: #f0946c; }
   .cosmos .event-science { color: #7cc4dc; }
+  .cosmos .event-scientists { color: #c0a0e2; }
   .cosmos .event text { fill: var(--bone); stroke: var(--ink); }
 
   .orrery-waves { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -469,21 +473,46 @@ function makeTimeBar(id) {
 // ── Events ────────────────────────────────────────────────────
 var EVENTS = [];
 
-// Random height within the outer ring, but the same one every time for a given title
-function scatterY(title) {
+// Random number from 0 to 1, but the same one every time for a given text
+function hash01(text) {
   var h = 2166136261;
-  for (var i = 0; i < title.length; i++) h = Math.imul(h ^ title.charCodeAt(i), 16777619);
+  for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   h = Math.imul(h ^ h >>> 15, 2246822507); h = (h ^ h >>> 13) >>> 0;
-  return (h / 4294967296 * 2 - 1) * 225;
+  return h / 4294967296;
 }
+// Random height within the outer ring
+function scatterY(text) { return (hash01(text) * 2 - 1) * 225; }
+
+// Spans that overlap in time stay side by side at every zoom, so of several random
+// heights take the one furthest from the spans already placed alongside
+function spanY(title, start, end, placed) {
+  var best = 0, bestRoom = -1;
+  for (var i = 0; i < 60; i++) {
+    var y = scatterY(title + i), room = 1000;
+    placed.forEach(function(p) {
+      if (p.time < end && start < p.end) room = Math.min(room, Math.abs(p.y - y));
+    });
+    if (room > bestRoom) { best = y; bestRoom = room; }
+  }
+  return best;
+}
+
+function parseDay(text) { var p = text.split('-'); return new Date(p[0], p[1] - 1, p[2]); }
+function dayText(d) { return d.getDate() + ' ' + d.toLocaleString('en', { month: 'long' }) + ' ' + d.getFullYear(); }
+
 EVENT_GROUPS.forEach(function(group) {
+  var spans = [];
   group.shown = true;
   group.events.forEach(function(e) {
-    var p = e.date.split('-');
-    EVENTS.push({ group: group, title: e.title, text: e.text, priority: e.priority,
-      y: group.ring === undefined ? scatterY(e.title) : null,   // null: on the wave
-      time: +new Date(p[0], p[1] - 1, p[2]),
-      when: e.when || +p[2] + ' ' + new Date(p[0], p[1] - 1, p[2]).toLocaleString('en', { month: 'long' }) + ' ' + p[0] });
+    var start = parseDay(e.date), end = e.end ? parseDay(e.end) : null;
+    var event = { group: group, title: e.title, text: e.text, priority: e.priority,
+      time: +start, end: end ? +end : +start, isSpan: !!end,
+      when: e.when || (end ? start.getFullYear() + ' – ' + end.getFullYear() : dayText(start)) };
+    // Height off the centre in dial units, or null to follow the group's wave
+    event.y = group.ring !== undefined ? null
+      : end ? spanY(e.title, event.time, event.end, spans) : scatterY(e.title);
+    if (end) spans.push(event);
+    EVENTS.push(event);
   });
 });
 // Most important first: each event only has to make room for those before it
@@ -504,14 +533,23 @@ function makeEvents(id, ringsId, updateRings) {
   var leader = el('line', { stroke: 'currentColor', 'stroke-width': 0.75 }, svg);
   var nodes = EVENTS.map(function(e, i) {
     var g = el('g', { 'class': 'event event-' + e.group.key, role: 'button', tabindex: 0, 'aria-label': e.title + ', ' + e.when }, svg);
-    el('circle', { 'class': 'event-hit', r: 12, fill: 'transparent' }, g);
-    var dot = el('circle', { r: 3, 'class': 'event-dot' }, g), label = el('text', {}, g);
+    var hit = el(e.isSpan ? 'line' : 'circle', { 'class': e.isSpan ? 'event-hit event-span-hit' : 'event-hit' }, g);
+    var mark = el(e.isSpan ? 'line' : 'circle', { 'class': e.isSpan ? 'event-span' : 'event-dot' }, g);
+    if (e.isSpan) svg.insertBefore(g, svg.firstChild);   // lines go beneath the dots
+    else { hit.setAttribute('r', 12); hit.setAttribute('fill', 'transparent'); }
+    var label = el('text', {}, g);
     label.textContent = e.title;
-    g.addEventListener('click', function() { select(i); });
+    g.addEventListener('click', function(ev) {
+      // A line can cross a planet: let the planet have the click
+      var planet = e.isSpan && document.elementsFromPoint(ev.clientX, ev.clientY)
+        .map(function(n) { return n.closest('.planet'); }).filter(Boolean)[0];
+      if (planet) planet.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      else select(i);
+    });
     g.addEventListener('keydown', function(ev) {
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); select(i); }
     });
-    return { g: g, dot: dot, label: label };
+    return { g: g, hit: hit, mark: mark, label: label };
   });
 
   var hud = document.createElement('div');
@@ -550,44 +588,61 @@ function makeEvents(id, ringsId, updateRings) {
       measuredAt = m.width;
     }
     var data = getRingData(t), pxPerMs = m.unitsPerYear * m.k / YEAR_MS;
-    var earlier = [], open = null;
-    var heights = EVENTS.map(function(e) {
-      return (e.y === null ? waveY(e.group.ring, data, t, (e.time - t) / YEAR_MS) : e.y) * m.k;
+    var W = m.width, earlier = [], open = null;
+
+    // Where everything goes: a node runs from x0 to x1 (equal for a dot), and x is
+    // its label's centre, which on a span keeps to the part that is on the page
+    var at = EVENTS.map(function(e, i) {
+      var ring = e.group.ring, years = (e.time - t) / YEAR_MS;
+      var x0 = m.cx + (ring === undefined ? 0 : momentX(ring, data)) * m.k + (e.time - t) * pxPerMs;
+      var x1 = x0 + (e.end - e.time) * pxPerMs;
+      var y = m.cy + (e.y === null ? waveY(ring, data, t, years) : e.y) * m.k;
+      // Label just above a span; for a dot, outside the wave's crest or trough
+      return { x0: x0, x1: x1, x: e.isSpan ? (clamp(x0, 0, W) + clamp(x1, 0, W)) / 2 : x0,
+        y: y, labelY: e.isSpan ? -6 : y < m.cy ? -11 : 20 };
     });
 
     EVENTS.forEach(function(e, i) {
-      var n = nodes[i];
+      var n = nodes[i], p = at[i];
       if (!e.group.shown) { n.g.setAttribute('visibility', 'hidden'); return; }
 
-      // Room towards more important events: a label needs both labels to fit side
-      // by side, a dot just needs some air. Depends on zoom only, never on travel.
-      // Events of different groups only compete when they are at similar heights.
+      // Room towards more important events: a label needs both labels to fit side by
+      // side, a dot just needs some air. Dots of one group crowd by date alone; anything
+      // else only competes when it is at a similar height.
       var labelRoom = Infinity, dotRoom = Infinity;
       earlier.forEach(function(j) {
-        var gap = Math.abs(e.time - EVENTS[j].time) * pxPerMs;
-        var apart = e.group === EVENTS[j].group ? 0 : Math.abs(heights[i] - heights[j]);
-        dotRoom = Math.min(dotRoom, Math.hypot(gap, apart));
-        if (apart > 32) return;
-        labelRoom = Math.min(labelRoom, gap / ((widths[i] + widths[j]) / 2 + 12));
+        var q = at[j], sameDots = e.group === EVENTS[j].group && !e.isSpan;
+        var gap = Math.abs(p.x - q.x), apart = sameDots ? 0 : Math.abs(p.y - q.y);
+        if (!e.isSpan && !EVENTS[j].isSpan) dotRoom = Math.min(dotRoom, Math.hypot(gap, apart));
+        // Dots need height for a dot and its label; next to a span only the text matters
+        if (e.isSpan || EVENTS[j].isSpan ? Math.abs(p.y + p.labelY - q.y - q.labelY) > 18 : apart > 32) return;
+        var labels = (widths[i] + widths[j]) / 2 + 12;
+        labelRoom = Math.min(labelRoom, gap / labels);
       });
       earlier.push(i);
+      // Spans fade as they get short, the less important ones sooner
+      var needs = 60 * e.priority;
       var isOpen = i === selected;
-      var dotFade = isOpen ? 1 : clamp((dotRoom - 10) / 14, 0, 1);
-      var labelFade = isOpen ? 0 : clamp((labelRoom - 1) / 0.3, 0, 1);
+      var markFade = isOpen ? 1 : e.isSpan ? clamp((p.x1 - p.x0 - needs) / (needs / 2) + 1, 0, 1)
+        : clamp((dotRoom - 10) / 14, 0, 1);
+      var labelFade = isOpen ? 0 : Math.min(markFade, clamp((labelRoom - 1) / 0.3, 0, 1));
 
-      var years = (e.time - t) / YEAR_MS, ring = e.group.ring;
-      var x = m.cx + ((ring === undefined ? 0 : momentX(ring, data)) + years * m.unitsPerYear) * m.k;
-      var onPage = x > -widths[i] && x < m.width + widths[i];
-      n.g.setAttribute('visibility', dotFade && onPage ? 'visible' : 'hidden');
-      if (!dotFade || !onPage) return;
+      var onPage = e.isSpan ? p.x1 > 0 && p.x0 < W : p.x > -widths[i] && p.x < W + widths[i];
+      n.g.setAttribute('visibility', markFade && onPage ? 'visible' : 'hidden');
+      if (!markFade || !onPage) return;
 
-      var y = m.cy + heights[i];
-      n.g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')');
-      n.dot.setAttribute('opacity', dotFade.toFixed(2)); n.dot.setAttribute('r', isOpen ? 5 : 3);
+      n.g.setAttribute('transform', 'translate(' + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ')');
+      n.mark.setAttribute('opacity', (markFade * (e.isSpan && !isOpen ? 0.6 : 1)).toFixed(2));
+      if (e.isSpan) {
+        [n.hit, n.mark].forEach(function(line) {
+          line.setAttribute('x1', (Math.max(p.x0, -20) - p.x).toFixed(1));
+          line.setAttribute('x2', (Math.min(p.x1, W + 20) - p.x).toFixed(1));
+        });
+      } else n.mark.setAttribute('r', isOpen ? 5 : 3);
       n.label.setAttribute('opacity', labelFade.toFixed(2));
       n.label.setAttribute('visibility', labelFade ? 'inherit' : 'hidden');
-      n.label.setAttribute('y', y < m.cy ? -11 : 20);   // outside the wave's crest or trough
-      if (isOpen && x >= 0 && x <= m.width) open = { event: e, x: x, y: y };
+      n.label.setAttribute('y', p.labelY);
+      if (isOpen && p.x >= 0 && p.x <= W) open = { event: e, x: p.x, y: p.y };
     });
 
     hud.hidden = !open;
@@ -605,7 +660,7 @@ function makeEvents(id, ringsId, updateRings) {
 
 // Checkboxes under the bar: one per event group, then the wave position. Each theme
 // has its own copy, kept in step.
-function addToggle(text, get, set, key) {
+function addToggle(text, get, set, key, isSpan) {
   var boxes = [];
   document.querySelectorAll('.time-groups').forEach(function(row) {
     var label = document.createElement('label'), box = document.createElement('input');
@@ -613,7 +668,7 @@ function addToggle(text, get, set, key) {
     label.append(box);
     if (key) {
       var dot = document.createElement('span');
-      dot.className = 'event-' + key; dot.textContent = '●';
+      dot.className = 'event-' + key; dot.textContent = isSpan ? '━' : '●';
       label.append(dot);
     }
     label.append(text);
@@ -627,7 +682,8 @@ function addToggle(text, get, set, key) {
   });
 }
 EVENT_GROUPS.forEach(function(group) {
-  addToggle(group.name, function() { return group.shown; }, function(on) { group.shown = on; }, group.key);
+  addToggle(group.name, function() { return group.shown; }, function(on) { group.shown = on; }, group.key,
+    group.events.some(function(e) { return e.end; }));
 });
 addToggle('Waves through planets', function() { return throughPlanets; }, function(on) { throughPlanets = on; });
 

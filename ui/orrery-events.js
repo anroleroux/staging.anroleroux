@@ -4,6 +4,7 @@
 //             leave it out to scatter the group at random heights instead
 //   key       names the group's colour: .event-<key> in orrery.html
 //   date      YYYY-MM-DD; add `when` to show other text, e.g. for approximate dates
+//   end       YYYY-MM-DD; makes the event a span, drawn as a line instead of a dot
 //   priority  1 = most important. When events crowd together, the higher number
 //             fades first: label, then dot.
 var EVENT_GROUPS = [
@@ -55,5 +56,30 @@ var EVENT_GROUPS = [
     { date: '2012-07-04', priority: 1, title: 'Higgs boson', text: 'CERN announces the particle that confirms how others gain mass.' },
     { date: '2015-09-14', priority: 2, title: 'Gravitational waves', text: 'LIGO makes the first detection of ripples in space-time, from two merging black holes.' },
     { date: '2019-04-10', priority: 3, title: 'Black hole image', text: 'The Event Horizon Telescope team releases the first image of a black hole.' },
+  ] },
+  { name: 'Scientists', key: 'scientists', events: [
+    { date: '1473-02-19', end: '1543-05-24', priority: 2, title: 'Copernicus', text: 'Polish astronomer who placed the Sun, not the Earth, at the centre.' },
+    { date: '1564-02-15', end: '1642-01-08', priority: 1, title: 'Galileo', text: 'Italian astronomer and physicist who turned the telescope to the sky and tested ideas by experiment.' },
+    { date: '1571-12-27', end: '1630-11-15', priority: 3, title: 'Kepler', text: 'German astronomer who showed that planets move in ellipses.' },
+    { date: '1643-01-04', end: '1727-03-31', priority: 1, title: 'Newton', text: 'English mathematician and physicist who set out the laws of motion and gravity.' },
+    { date: '1707-04-15', end: '1783-09-18', priority: 2, title: 'Euler', text: 'Swiss mathematician whose work and notation run through nearly all of mathematics.' },
+    { date: '1743-08-26', end: '1794-05-08', priority: 3, title: 'Lavoisier', text: 'French chemist who explained burning and helped make chemistry an exact science.' },
+    { date: '1791-09-22', end: '1867-08-25', priority: 2, title: 'Faraday', text: 'English scientist whose experiments led to the electric motor and generator.' },
+    { date: '1809-02-12', end: '1882-04-19', priority: 1, title: 'Darwin', text: 'English naturalist who explained evolution by natural selection.' },
+    { date: '1815-12-10', end: '1852-11-27', priority: 3, title: 'Lovelace', text: 'English mathematician who published an early program for a computing machine.' },
+    { date: '1822-07-20', end: '1884-01-06', priority: 3, title: 'Mendel', text: 'Friar whose pea plants revealed the basic rules of inheritance.' },
+    { date: '1822-12-27', end: '1895-09-28', priority: 2, title: 'Pasteur', text: 'French scientist who showed that microbes cause disease and developed vaccines.' },
+    { date: '1831-06-13', end: '1879-11-05', priority: 2, title: 'Maxwell', text: 'Scottish physicist who united electricity, magnetism and light.' },
+    { date: '1834-02-08', end: '1907-02-02', priority: 3, title: 'Mendeleev', text: 'Russian chemist who created the periodic table.' },
+    { date: '1856-07-10', end: '1943-01-07', priority: 2, title: 'Tesla', text: 'Inventor and engineer whose work helped bring alternating current into use.' },
+    { date: '1858-04-23', end: '1947-10-04', priority: 3, title: 'Planck', text: 'German physicist who started quantum theory.' },
+    { date: '1867-11-07', end: '1934-07-04', priority: 1, title: 'Curie', text: 'Polish-French physicist and chemist who pioneered radioactivity and won two Nobel Prizes.' },
+    { date: '1871-08-30', end: '1937-10-19', priority: 3, title: 'Rutherford', text: 'New Zealand-born physicist who discovered the atomic nucleus.' },
+    { date: '1879-03-14', end: '1955-04-18', priority: 1, title: 'Einstein', text: 'German-born physicist who reshaped our view of space, time and gravity.' },
+    { date: '1885-10-07', end: '1962-11-18', priority: 2, title: 'Bohr', text: 'Danish physicist who gave the atom its quantum structure.' },
+    { date: '1912-06-23', end: '1954-06-07', priority: 2, title: 'Turing', text: 'English mathematician who laid the foundations of computer science.' },
+    { date: '1918-05-11', end: '1988-02-15', priority: 3, title: 'Feynman', text: 'American physicist who recast how we calculate with quantum theory.' },
+    { date: '1920-07-25', end: '1958-04-16', priority: 2, title: 'Franklin', text: 'English chemist whose X-ray images helped reveal the structure of DNA.' },
+    { date: '1942-01-08', end: '2018-03-14', priority: 1, title: 'Hawking', text: 'English physicist who showed that black holes should give off radiation.' },
   ] },
 ];
