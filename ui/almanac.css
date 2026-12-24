@@ -57,3 +57,9 @@
 
 /* Visits sparkline */
 .almanac .art-visits-spark { color: var(--accent); }
+
+/* Time Orrery dial */
+.almanac .dial-hud { background: var(--paper); border-color: var(--ink-faint); }
+.almanac .dial-hud-name { color: var(--accent); }
+.almanac .dial-hud-note { color: var(--ink-muted); }
+.almanac .dial-hint { color: var(--ink-muted); }

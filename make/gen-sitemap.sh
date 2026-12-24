@@ -21,6 +21,7 @@ url_path() {
   case "$1" in
     ui/home.html)    echo "/" ;;
     ui/contact.html) echo "/contact.html" ;;
+    ui/orrery.html)  echo "/orrery.html" ;;
     ui/articles/*)   echo "/$(basename "$1")" ;;
   esac
 }
@@ -52,7 +53,7 @@ lastmod() {
 {
   echo '<?xml version="1.0" encoding="UTF-8"?>'
   echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-  for f in ui/home.html ui/contact.html ui/articles/*.html; do
+  for f in ui/home.html ui/contact.html ui/orrery.html ui/articles/*.html; do
     [ -f "$f" ] || continue
     # Skip pages that opt out of indexing.
     grep -qi 'name="robots"[^>]*noindex' "$f" && continue

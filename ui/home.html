@@ -173,9 +173,15 @@
           <span>kept by anro le roux</span>
         </div>
       </div>
-      <div class="alm-rings-wrap">
-        <!-- <div class="alm-rings-frame"></div> -->
-        <div id="alm-rings"></div>
+      <div>
+        <div class="alm-rings-wrap">
+          <!-- <div class="alm-rings-frame"></div> -->
+          <div id="alm-rings"></div>
+        </div>
+        <div class="dial-foot">
+          <p class="dial-hint">tap a planet</p>
+          <a href="orrery.html" class="alm-cta-btn">Time Orrery →</a>
+        </div>
       </div>
     </header>
 
@@ -420,12 +426,12 @@
         <div class="cos-rings-side right">
           <div class="cos-side-h">inner rings</div>
           <div class="cos-side-line">
-            <span class="cos-side-line-name">year</span>
+            <span class="cos-side-line-name">solar</span>
             <span class="cos-side-line-val" id="cos-yr">day —</span>
           </div>
           <div class="cos-side-line">
-            <span class="cos-side-line-name">month</span>
-            <span class="cos-side-line-val">lunar cycle</span>
+            <span class="cos-side-line-name">lunar</span>
+            <span class="cos-side-line-val" id="cos-moon">—</span>
           </div>
           <div class="cos-side-line">
             <span class="cos-side-line-name">day</span>
@@ -437,6 +443,10 @@
           </div>
           <p class="cos-side-foot">The fast scales — what a craftsperson lives inside, day to day.</p>
         </div>
+      </div>
+      <div class="dial-foot">
+        <p class="dial-hint">tap a planet</p>
+        <a href="orrery.html" class="cos-cta-btn">Time Orrery →</a>
       </div>
     </header>
 
@@ -632,162 +642,31 @@
 </div><!-- /live-wrapper -->
 
 <script src="index.js"></script>
+<script src="orrery.js"></script>
 
 <script>
-// ── Rings ─────────────────────────────────────────────────────
-var MOON_REF = Date.UTC(2000, 0, 6, 18, 14);
-var MOON_SYN_MS = 29.53058867 * 86400000;
-
-var RADII = [240, 204, 168, 134, 102, 72, 44];
-
-// Smihula wave: chirp model — frequency linearly interpolated from previous
-// cycle (30 yr) to current cycle (25 yr), normalised so one revolution = 25 yr.
-// frac(t) = (t/T_p + (1/T_c − 1/T_p)·t²/(2T_c)) / (T_c·(1/T_p + 1/T_c)/2)
-var SMIHULA_START = Date.UTC(2015, 0, 1);
-var SMIHULA_T_PREV = 30;   // previous cycle length (years)
-var SMIHULA_T_CURR = 25;   // current cycle length (years)
-var SMIHULA_DEN = SMIHULA_T_CURR * (1/SMIHULA_T_PREV + 1/SMIHULA_T_CURR) / 2;
-function smihulaCycleFrac(now) {
-  var t = (now - SMIHULA_START) / (365.25 * 86400000);
-  var num = t / SMIHULA_T_PREV
-          + (1/SMIHULA_T_CURR - 1/SMIHULA_T_PREV) * t * t / (2 * SMIHULA_T_CURR);
-  return Math.max(0, Math.min(1, num / SMIHULA_DEN));
-}
-
-// Global Smihula phase — linear chirp anchored at cycle midpoints:
-// ω(2000)=1/30, ω(2027.5)=1/25; capped at ω_min=1/100 for deep history.
-// Φ(t) = cycles accumulated since 2015 (negative = past, positive = future).
-var SM_K       = (1/SMIHULA_T_CURR - 1/SMIHULA_T_PREV) / 27.5;
-var SM_W0      = 1 / SMIHULA_T_PREV;
-var SM_WMIN    = 1 / 100;
-var SM_TCROSS  = 2000 + (SM_WMIN - SM_W0) / SM_K;
-var SM_PHICROSS = SM_W0*(2015 - SM_TCROSS) + SM_K/2*(225 - (SM_TCROSS-2000)*(SM_TCROSS-2000));
-function smihulaGlobalPhase(t) {
-  var d = t - 2000;
-  if (t >= 2015)      return SM_W0*(t-2015) + SM_K/2*(d*d - 225);
-  if (t >= SM_TCROSS) return -(SM_W0*(2015-t) + SM_K/2*(225 - d*d));
-  return -(SM_WMIN*(SM_TCROSS-t) + SM_PHICROSS);
-}
-
-function moonPhaseName(frac) {
-  var P = [[0.037,'New'],[0.213,'Waxing crescent'],[0.287,'First quarter'],
-    [0.463,'Waxing gibbous'],[0.537,'Full'],[0.713,'Waning gibbous'],
-    [0.787,'Last quarter'],[0.963,'Waning crescent'],[1.001,'New']];
-  return P.find(function(x){ return frac <= x[0]; })[1];
-}
-
-function getRingData(now) {
-  var sec = now.getSeconds() + now.getMilliseconds() / 1000;
-  var dayFrac = (now.getHours() + now.getMinutes() / 60 + sec / 3600) / 24;
-  var moonFrac = (((now - MOON_REF) % MOON_SYN_MS) + MOON_SYN_MS) % MOON_SYN_MS / MOON_SYN_MS;
-  var y0 = new Date(now.getFullYear(), 0, 1);
-  var y1 = new Date(now.getFullYear() + 1, 0, 1);
-  var yearFrac = (now - y0) / (y1 - y0);
-  var yr = now.getFullYear() + yearFrac;
-  return [
-    { frac: smihulaCycleFrac(now) },
-    { frac: ((yr % 100)  + 100)  % 100  / 100  },
-    { frac: ((yr % 10)   + 10)   % 10   / 10   },
-    { frac: yearFrac },
-    { frac: moonFrac },
-    { frac: dayFrac  },
-    { frac: sec / 60 },
-  ];
-}
-
-function makeRings(containerId, palette, size) {
-  var isCosmos = palette === 'cosmos';
-  var stroke     = isCosmos ? '#c8a35d' : '#1c1610';
-  var markerFill = isCosmos ? '#f5d78f' : '#1c1610';
-  var ringOpacity  = isCosmos ? 0.32 : 0.22;
-  var trailOpacity = isCosmos ? 0.7  : 0.55;
-
-  var svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '-270 -270 540 540');
-  svg.style.maxWidth = '100%';
-  svg.setAttribute('height', size);
-  svg.style.display = 'block';
-
-  var rings = RADII.map(function(r) {
-    var g = document.createElementNS(SVG_NS, 'g');
-
-    var circle = document.createElementNS(SVG_NS, 'circle');
-    circle.setAttribute('cx', 0); circle.setAttribute('cy', 0); circle.setAttribute('r', r);
-    circle.setAttribute('fill', 'none'); circle.setAttribute('stroke', stroke);
-    circle.setAttribute('stroke-width', '0.75'); circle.setAttribute('opacity', ringOpacity);
-
-    var tick = document.createElementNS(SVG_NS, 'line');
-    tick.setAttribute('x1', 0); tick.setAttribute('y1', -(r+2));
-    tick.setAttribute('x2', 0); tick.setAttribute('y2', -(r-2));
-    tick.setAttribute('stroke', stroke); tick.setAttribute('stroke-width', '0.75');
-    tick.setAttribute('opacity', ringOpacity * 1.8);
-
-    var trail = document.createElementNS(SVG_NS, 'path');
-    trail.setAttribute('fill', 'none'); trail.setAttribute('stroke', stroke);
-    trail.setAttribute('stroke-width', (0.75 * 1.6).toFixed(2));
-    trail.setAttribute('stroke-linecap', 'round'); trail.setAttribute('opacity', trailOpacity);
-    if (isCosmos) trail.style.filter = 'drop-shadow(0 0 3px ' + markerFill + ')';
-
-    var marker = document.createElementNS(SVG_NS, 'circle');
-    marker.setAttribute('r', 4); marker.setAttribute('fill', markerFill);
-    if (isCosmos) marker.style.filter = 'drop-shadow(0 0 5px ' + markerFill + ')';
-
-    g.appendChild(circle); g.appendChild(tick); g.appendChild(trail); g.appendChild(marker);
-    svg.appendChild(g);
-    return { trail: trail, marker: marker, r: r };
-  });
-
-  var center = document.createElementNS(SVG_NS, 'circle');
-  center.setAttribute('cx', 0); center.setAttribute('cy', 0);
-  center.setAttribute('r', 1.6); center.setAttribute('fill', markerFill); center.setAttribute('opacity', 0.9);
-  var anim = document.createElementNS(SVG_NS, 'animate');
-  anim.setAttribute('attributeName', 'r'); anim.setAttribute('values', '1.6;2.6;1.6');
-  anim.setAttribute('dur', '1.6s'); anim.setAttribute('repeatCount', 'indefinite');
-  center.appendChild(anim); svg.appendChild(center);
-
-  document.getElementById(containerId).appendChild(svg);
-
-  return function update(now) {
-    var data = getRingData(now);
-    rings.forEach(function(ring, i) {
-      var frac = data[i].frac;
-      var angle = frac * Math.PI * 2 - Math.PI / 2;
-      var mx = ring.r * Math.cos(angle);
-      var my = ring.r * Math.sin(angle);
-      ring.marker.setAttribute('cx', mx.toFixed(2));
-      ring.marker.setAttribute('cy', my.toFixed(2));
-      if (frac < 0.001) {
-        ring.trail.setAttribute('d', '');
-      } else {
-        var large = frac > 0.5 ? 1 : 0;
-        ring.trail.setAttribute('d',
-          'M 0 ' + (-ring.r) + ' A ' + ring.r + ' ' + ring.r + ' 0 ' + large + ' 1 ' +
-          mx.toFixed(2) + ' ' + my.toFixed(2));
-      }
-    });
-
-  };
-}
-
 // Cosmos side panels
 var smT = Math.max(0, (now - new Date(SMIHULA_START)) / (365.25 * 86400000));
 document.getElementById('cos-mill').textContent = 'year ' + smT.toFixed(1) + ' / 25';
 document.getElementById('cos-cent').textContent = 'year ' + Math.floor(yr % 100)  + ' / 100';
 document.getElementById('cos-dec').textContent  = 'year ' + Math.floor(yr % 10)   + ' / 10';
 document.getElementById('cos-yr').textContent   = 'day '  + doy;
-document.getElementById('cos-day').textContent  = hh + ':' + mm;
-document.getElementById('cos-hb').textContent   = ss + '″';
 
 // ── State ─────────────────────────────────────────────────────
 var updateAlmRings = makeRings('alm-rings', 'almanac', 520);
 var updateCosRings = makeRings('cos-rings',  'cosmos',  640);
 
-runUpdates = function(){
+// Called by tick() in root.js every second with the current (or scrubbed) time.
+runUpdates = function(now){
   // Update rings
   updateAlmRings(now);
   updateCosRings(now);
+  document.getElementById('cos-moon').textContent = getRingData(now)[4].value;
+  document.getElementById('cos-day').textContent = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+  document.getElementById('cos-hb').textContent  = pad2(now.getSeconds()) + '″';
   // updateCosSmihula(now);
 }
+runUpdates(now);  // first draw — don't wait a second for the next tick
 
 var cosSmihulPath = document.getElementById('cos-smihula-path');
 

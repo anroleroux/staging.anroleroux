@@ -61,3 +61,9 @@
 .cosmos .art-visits-spark { color: var(--gold); }
 /* Article figure images — invert dark-on-light SVGs for the dark theme */
 .cosmos .art-fig img { filter: invert(1) sepia(0.15); }
+
+/* Time Orrery dial */
+.cosmos .dial-hud { background: var(--ink); border-color: var(--gold-soft); }
+.cosmos .dial-hud-name { color: var(--gold); }
+.cosmos .dial-hud-note { color: var(--bone-muted); }
+.cosmos .dial-hint { color: var(--bone-muted); }

@@ -25,6 +25,7 @@ define build_common
 	$(call compose,ui/home.html,make/web.map,ui/dist/index.html)
 	@cp ui/unlog.html ui/dist/unlog.html
 	@cp ui/contact.html ui/dist/contact.html
+	@cp ui/orrery.html ui/orrery.js ui/orrery-events.js ui/dist/
 	@cp ui/articles/* ui/dist/
 	@cp ui/og.png ui/dist/og.png
 	@cp ui/favicon.ico ui/favicon.svg ui/apple-touch-icon.png ui/dist/
@@ -53,6 +54,13 @@ define staging_noindex
 	done
 endef
 
+# Tag local script and stylesheet links with the commit, so a browser never pairs
+# a newly deployed page with an older cached file.
+define version_assets
+	@v=$$(git rev-parse --short HEAD 2>/dev/null || date +%s); \
+	sed -i -E "s#(src|href)=\"([A-Za-z0-9_-]+\.(js|css))\"#\1=\"\2?v=$$v\"#g" ui/dist/*.html
+endef
+
 .PHONY: dev stg prd clean c
 
 dev:
@@ -63,6 +71,7 @@ dev:
 	@sed -i '/\/\/online-start$$/,/\/\/online-end$$/d' ui/dist/index.js ui/dist/*.html
 	@sed -i '/\/\/online$$/d' ui/dist/index.js ui/dist/*.html
 	$(staging_noindex)
+	$(version_assets)
 	@echo "Built offline dev version → ui/dist/"
 
 stg:
@@ -72,6 +81,7 @@ stg:
 	@grep -q '^let DB_ENV = 0;$$' ui/dist/index.js || { echo "DB_ENV was not stamped to 0 — staging rows would be written as production" >&2; exit 1; }
 	$(staging_noindex)
 	@echo "staging.anroleroux.co.za" > ui/dist/CNAME
+	$(version_assets)
 	@echo "Built online staging version (env 0) → ui/dist/"
 
 prd:
@@ -80,6 +90,7 @@ prd:
 	@cp ui/robots.prod.txt ui/dist/robots.txt
 	@sh make/gen-sitemap.sh
 	@echo "anroleroux.co.za" > ui/dist/CNAME
+	$(version_assets)
 	@echo "Built online production version (env 1) → ui/dist/"
 
 clean c:

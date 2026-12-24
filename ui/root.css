@@ -65,16 +65,19 @@
 }
 
 /* ── GENERAL (shared base; almanac + cosmos inherit from here) ── */
+/* Never scale above 1: on phones the dial fills the page width, so growing past
+   its own box would widen the page and flash the scrollbars. */
 @keyframes ringsBreath {
-  0%, 100% { transform: scale(1); }
-  50%       { transform: scale(1.008); }
+  0%, 100% { transform: scale(0.992); }
+  50%       { transform: scale(1); }
 }
 
 html { font-size: 21px; }
 html { margin: 0; padding: 0; width: 100%; overflow-x: hidden; }
 body { margin: 0; padding: 0; width: 100%; font-family: 'Inter', system-ui, sans-serif; background: #f0eee9; }
 
-#live-wrapper { display: grid; }
+/* minmax(0, …): the page keeps to the screen's width, however wide its content */
+#live-wrapper { display: grid; grid-template-columns: minmax(0, 1fr); }
 #alm-layer, #cos-layer { grid-row: 1; grid-column: 1; transition: opacity 0.6s linear; }
 #cos-layer { pointer-events: none; }
 
@@ -308,6 +311,21 @@ a.alm-brand, a.cos-brand { text-decoration: none;}
 .app-cta-btn.primary { border-color: var(--ink); background: var(--ink); color: var(--paper); }
 .app-cta-btn.primary:hover { background: var(--accent); border-color: var(--accent); color: var(--paper); }
 
+/* ── Time Orrery dial — readout opens when a planet is clicked ── */
+#alm-rings, #cos-rings { position: relative; }
+.planet { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.planet:focus-visible .planet-hit { stroke: currentColor; }
+.dial-hud {
+  position: absolute; top: 0; left: 0; width: max-content; max-width: 28ch; box-sizing: border-box;
+  padding: var(--ms-2) var(--ms-1); border: 1px solid; border-radius: var(--ms-5);
+  font-family: var(--mono); font-size: var(--ts11); line-height: 1.5; text-align: left; pointer-events: none;
+}
+.dial-hud[hidden] { display: none; }
+.dial-hud-name  { letter-spacing: 1.6px; text-transform: uppercase; }
+.dial-hud-value { font-size: var(--ts15); font-variant-numeric: tabular-nums; white-space: nowrap; margin: var(--ms-6) 0; }
+.dial-foot { display: flex; flex-direction: column; align-items: center; gap: var(--ms0); margin-top: var(--ms0); }
+.dial-hint { margin: 0; font-family: var(--mono); font-size: var(--ts11); letter-spacing: 1.6px; text-transform: uppercase; }
+
 /* ── ALMANAC ─────────────────────────────────────────────────── */
 
 
@@ -498,7 +516,7 @@ a.alm-brand, a.cos-brand { text-decoration: none;}
 
 .cos-tl-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: var(--ms1); align-items: stretch;
 }
 .cos-card {
@@ -603,6 +621,12 @@ a.alm-brand, a.cos-brand { text-decoration: none;}
 }
 
 @media (max-width: 800px) {
+  /* A long equation scrolls inside its own box. The padding, taken back from the margin,
+     keeps tall symbols from being cut off; MathJax sets min-width inline on numbered ones. */
+  article mjx-container[jax][display="true"] {
+    max-width: 100%; min-width: 0 !important; overflow-x: auto; overflow-y: hidden;
+    padding: var(--ms0) 0; margin: calc(-1 * var(--ms0)) 0;
+  }
   html { font-size: 18px; }
   .note.block { padding: var(--ms0) var(--ms2); }
   .alm-nav { padding: var(--ms1) var(--ms1); flex-direction: column; align-items: baseline; }
