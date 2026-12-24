@@ -76,7 +76,8 @@ html { font-size: 21px; }
 html { margin: 0; padding: 0; width: 100%; overflow-x: hidden; }
 body { margin: 0; padding: 0; width: 100%; font-family: 'Inter', system-ui, sans-serif; background: #f0eee9; }
 
-#live-wrapper { display: grid; }
+/* minmax(0, …): the page keeps to the screen's width, however wide its content */
+#live-wrapper { display: grid; grid-template-columns: minmax(0, 1fr); }
 #alm-layer, #cos-layer { grid-row: 1; grid-column: 1; transition: opacity 0.6s linear; }
 #cos-layer { pointer-events: none; }
 
@@ -620,6 +621,12 @@ a.alm-brand, a.cos-brand { text-decoration: none;}
 }
 
 @media (max-width: 800px) {
+  /* A long equation scrolls inside its own box. The padding, taken back from the margin,
+     keeps tall symbols from being cut off; MathJax sets min-width inline on numbered ones. */
+  article mjx-container[jax][display="true"] {
+    max-width: 100%; min-width: 0 !important; overflow-x: auto; overflow-y: hidden;
+    padding: var(--ms0) 0; margin: calc(-1 * var(--ms0)) 0;
+  }
   html { font-size: 18px; }
   .note.block { padding: var(--ms0) var(--ms2); }
   .alm-nav { padding: var(--ms1) var(--ms1); flex-direction: column; align-items: baseline; }
