@@ -45,6 +45,25 @@ function modPow(base, exp, mod) {
     return res;
 }
 
+function primeFactors(num) {
+    const factors = [];
+    for (let q = 2; q * q <= num; q++) {
+        if (num % q === 0) factors.push(q);
+        while (num % q === 0) num /= q;
+    }
+    if (num > 1) factors.push(num);
+    return factors;
+}
+
+// True when the powers of g reach every number in {1,...,n-1}, n prime.
+// The cycle length of g always divides n-1 (Lagrange). A cycle shorter than
+// n-1 therefore divides (n-1)/q for some prime factor q of n-1, which shows up
+// as g^((n-1)/q) = 1 (mod n). If that happens for no q, g is a root.
+function isPrimitiveRoot(g, n) {
+    if (isNaN(g) || !isPrime(n) || g < 1 || g % n === 0) return false;
+    return primeFactors(n - 1).every(q => modPow(g, (n - 1) / q, n) !== 1n);
+}
+
 function uniqueCountFor(n, g) {
     const values = new Set();
     for (let x = 1; x <= n; x++) {

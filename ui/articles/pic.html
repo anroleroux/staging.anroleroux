@@ -93,7 +93,7 @@
     .figure-numbering p { font-family: var(--mono); font-size: var(--ts13); color: var(--ink-faint); margin: 0; max-width: 60ch; text-align: center; }
 
     /* ── Primality span ───────────────────────────────────────────── */
-    .primality, .coprimality { font-family: var(--mono); font-size: var(--ts13); margin-left: var(--ms-1); }
+    .primality, .coprimality, .rootness { font-family: var(--mono); font-size: var(--ts13); margin-left: var(--ms-1); }
 
     /* ── RSA auth image ───────────────────────────────────────────── */
     .art-rsa-img { display: block; margin: var(--ms3) 0; width: 100%; height: auto; border: 1px solid var(--rule); padding: var(--ms1); box-sizing: border-box; }
@@ -402,6 +402,7 @@
                 <button type="button" class="num-down">▼</button>
               </span>
             </span>
+            <span class="rootness"></span>
           </p>
           <p class="mod-seq">\(\zeta\) sequence:</p>
           <div id="alm-out-sequence" class="mod-seq-box"></div>
@@ -846,6 +847,7 @@
                 <button type="button" class="num-down">▼</button>
               </span>
             </span>
+            <span class="rootness"></span>
           </p>
           <p class="mod-seq">\(\zeta\) sequence:</p>
           <div id="cos-out-sequence" class="mod-seq-box"></div>
@@ -1049,7 +1051,17 @@ function initArticle(p) {
   var mbClockSvg = $id('mb-clock-svg');
   var mbSeqDiv   = $id('out-mb-sequence');
 
+  // Root indicator for the exponent-as-input base g (generator of {1..n-1})
+  function updateRoot() {
+    var span = document.querySelector('#' + p + '-layer .rootness');
+    if (!span) return;
+    var ok = isPrimitiveRoot(parseInt(gDHInput.value), parseInt(nDHInput.value));
+    span.textContent = ok ? ' (root)' : ' (not root)';
+    span.style.color = ok ? 'green' : 'red';
+  }
+
   function drawClock() {
+    updateRoot();
     var n = parseInt(nDHInput.value);
     var g = parseInt(gDHInput.value);
     if (isNaN(n) || isNaN(g) || n < 2) return;
@@ -1243,6 +1255,7 @@ function initArticle(p) {
       gDHInput.value = d.g;
       nDHInput.value = d.n;
       drawClock();
+      updateCalculations();
     }
   });
 
